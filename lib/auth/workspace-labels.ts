@@ -50,3 +50,11 @@ export const PROJECT_STATUS_LABELS: Record<string, string> = {
   completed: "Завершён",
   archived: "Архив",
 };
+
+export const CUT_PLAN_STATUS_LABELS: Record<string, string> = {
+  calculating: "Считается",
+  calculated: "Рассчитан",
+  failed: "Ошибка",
+  approved: "Утверждён",
+  archived: "Архив",
+};

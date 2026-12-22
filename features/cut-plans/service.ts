@@ -30,9 +30,18 @@ async function saveCutPlanResult(params: {
   materialId: string;
   engineInput: ReturnType<typeof buildEngineInput>;
   result: EngineResult;
+  createdByUserId?: string | null;
 }) {
-  const { projectId, panelId, machineProfileId, sheetFormatId, materialId, engineInput, result } =
-    params;
+  const {
+    projectId,
+    panelId,
+    machineProfileId,
+    sheetFormatId,
+    materialId,
+    engineInput,
+    result,
+    createdByUserId,
+  } = params;
 
   if (result.status === "failed") {
     throw new Error(result.errors?.join(" ") ?? "Расчёт завершился с ошибкой");
@@ -41,14 +50,14 @@ async function saveCutPlanResult(params: {
   // createMany вместо поштучных create — иначе крупные раскрои не укладываются в timeout
   const cutPlan = await prisma.$transaction(
     async (tx) => {
-      await tx.cutPlan.deleteMany({ where: { projectId } });
-
+      // Прошлые расчёты остаются в истории: каждый пересчёт — новая запись.
       const createdPlan = await tx.cutPlan.create({
         data: {
           id: generateEntityId(),
           projectId,
           panelId,
           machineProfileId,
+          createdByUserId: createdByUserId ?? null,
           status: "calculated",
           algorithmVersion: result.algorithmVersion,
           score: result.score,
@@ -170,7 +179,10 @@ async function saveCutPlanResult(params: {
   return cutPlan.id;
 }
 
-export async function calculatePanel(panelId: string): Promise<string> {
+export async function calculatePanel(
+  panelId: string,
+  createdByUserId?: string | null,
+): Promise<string> {
   const panel = await prisma.panel.findUnique({
     where: { id: panelId },
     include: {
@@ -227,6 +239,7 @@ export async function calculatePanel(panelId: string): Promise<string> {
       materialId: material.id,
       engineInput,
       result: EMPTY_CUT_RESULT,
+      createdByUserId,
     });
   }
 
@@ -240,10 +253,14 @@ export async function calculatePanel(panelId: string): Promise<string> {
     materialId: material.id,
     engineInput,
     result,
+    createdByUserId,
   });
 }
 
-export async function calculateProject(projectId: string): Promise<string> {
+export async function calculateProject(
+  projectId: string,
+  createdByUserId?: string | null,
+): Promise<string> {
   const project = await prisma.project.findUnique({
     where: { id: projectId },
     include: {
@@ -311,6 +328,7 @@ export async function calculateProject(projectId: string): Promise<string> {
       materialId: material.id,
       engineInput,
       result: EMPTY_CUT_RESULT,
+      createdByUserId,
     });
   }
 
@@ -324,5 +342,6 @@ export async function calculateProject(projectId: string): Promise<string> {
     materialId: material.id,
     engineInput,
     result,
+    createdByUserId,
   });
 }

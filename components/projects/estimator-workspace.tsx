@@ -1,7 +1,9 @@
 "use client";
 
 import { Suspense, useEffect, useMemo } from "react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { IconHistory } from "@tabler/icons-react";
 
 import { CalculateProjectButton } from "@/components/cut-plan/calculate-project-button";
 import { ExportCutPlanPdfButton } from "@/components/cut-plan/export-cut-plan-pdf-button";
@@ -14,6 +16,7 @@ import type {
   CatalogSheetFormatOption,
 } from "@/components/projects/create-project-form";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ClientCutPlan, ClientPanel, ClientSheetContext } from "@/features/projects/serialize-panels";
@@ -52,6 +55,7 @@ export function EstimatorWorkspace({
   sheetFormats = [],
   machineProfiles = [],
   initialSheetParam = null,
+  readOnlyPlan = null,
 }: {
   projectId: string;
   projectName: string;
@@ -63,6 +67,12 @@ export function EstimatorWorkspace({
   sheetFormats?: CatalogSheetFormatOption[];
   machineProfiles?: CatalogMachineOption[];
   initialSheetParam?: string | null;
+  /** Старый расчёт из истории: только просмотр, без пересчёта и правок. */
+  readOnlyPlan?: {
+    createdAtLabel: string;
+    authorName: string | null;
+    machineName: string | null;
+  } | null;
 }) {
   return (
     <div className="h-full min-h-0">
@@ -84,6 +94,7 @@ export function EstimatorWorkspace({
           sheetFormats={sheetFormats}
           machineProfiles={machineProfiles}
           initialSheetParam={initialSheetParam}
+          readOnlyPlan={readOnlyPlan}
         />
       </Suspense>
     </div>
@@ -101,6 +112,7 @@ function EstimatorWorkspaceInner({
   sheetFormats,
   machineProfiles,
   initialSheetParam,
+  readOnlyPlan,
 }: {
   projectId: string;
   projectName: string;
@@ -112,12 +124,18 @@ function EstimatorWorkspaceInner({
   sheetFormats: CatalogSheetFormatOption[];
   machineProfiles: CatalogMachineOption[];
   initialSheetParam: string | null;
+  readOnlyPlan: {
+    createdAtLabel: string;
+    authorName: string | null;
+    machineName: string | null;
+  } | null;
 }) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const sheetFromUrl = searchParams.get("sheet") ?? initialSheetParam;
   const tabFromUrl = searchParams.get("tab");
+  const readOnly = Boolean(readOnlyPlan);
 
   // Проект = один список деталей; марка стены только в коде (Ст-1-02-01).
   const primaryPanel = panels[0]!;
@@ -129,8 +147,12 @@ function EstimatorWorkspaceInner({
     panels.find((panel) => panel.cutPlans[0])?.cutPlans[0] ?? null;
   const cutPlanId = cutPlan?.id ?? null;
 
-  const activeTab: EstimatorTab =
-    resolveEstimatorTab(tabFromUrl) ?? (cutPlan ? "cut" : "parts");
+  // В истории доступны только просмотр карты и спецификации.
+  const activeTab: EstimatorTab = readOnly
+    ? tabFromUrl === "spec"
+      ? "spec"
+      : "cut"
+    : resolveEstimatorTab(tabFromUrl) ?? (cutPlan ? "cut" : "parts");
 
   const { sheetIdx, groupedPartId } = useMemo(() => {
     if (!cutPlan?.sheets.length) {
@@ -231,6 +253,12 @@ function EstimatorWorkspaceInner({
         )}
 
         <div className="ml-auto flex flex-wrap items-end justify-end gap-2">
+          <Button asChild variant="outline" className="gap-2">
+            <Link href={readOnly ? `/projects/${projectId}` : `/projects/${projectId}/plans`}>
+              <IconHistory className="size-4" />
+              {readOnly ? "К текущему расчёту" : "История расчётов"}
+            </Link>
+          </Button>
           <ExportCutPlanPdfButton
             meta={{
               projectName,
@@ -247,39 +275,54 @@ function EstimatorWorkspaceInner({
             }}
             panels={panels}
           />
-          <CalculateProjectButton
-            projectId={projectId}
-            disabled={!sheetFormatId || !machineProfileId}
-            disabledReason={
-              !sheetFormatId
-                ? "Сначала выберите материал"
-                : !machineProfileId
-                  ? "Сначала выберите станок"
-                  : undefined
-            }
-          />
+          {readOnly ? null : (
+            <CalculateProjectButton
+              projectId={projectId}
+              disabled={!sheetFormatId || !machineProfileId}
+              disabledReason={
+                !sheetFormatId
+                  ? "Сначала выберите материал"
+                  : !machineProfileId
+                    ? "Сначала выберите станок"
+                    : undefined
+              }
+            />
+          )}
         </div>
       </div>
+
+      {readOnlyPlan ? (
+        <p className="shrink-0 border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground lg:px-6">
+          Просмотр сохранённого расчёта от {readOnlyPlan.createdAtLabel}
+          {readOnlyPlan.authorName ? ` · ${readOnlyPlan.authorName}` : ""}
+          {readOnlyPlan.machineName ? ` · ${readOnlyPlan.machineName}` : ""}. Пересчёт и
+          правки недоступны — откройте текущий расчёт проекта в рабочем режиме.
+        </p>
+      ) : null}
 
       <div className="min-h-0 flex-1 overflow-auto p-4 lg:p-6">
         <Tabs value={activeTab} onValueChange={handleTabChange} className="flex h-full min-h-0 flex-col">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <TabsList>
-              <TabsTrigger value="parts">Детали</TabsTrigger>
+              {readOnly ? null : <TabsTrigger value="parts">Детали</TabsTrigger>}
               <TabsTrigger value="cut">Карта раскроя</TabsTrigger>
               <TabsTrigger value="spec">Спецификация</TabsTrigger>
-              <TabsTrigger value="params">Параметры раскроя</TabsTrigger>
+              {readOnly ? null : (
+                <TabsTrigger value="params">Параметры раскроя</TabsTrigger>
+              )}
             </TabsList>
           </div>
 
           <TabsContent value="parts" className="mt-4 min-h-0 flex-1">
-            <EstimatorPartsSection
-              projectId={projectId}
-              panelId={primaryPanel.id}
-              parts={allParts}
-              sheetWidthMm={sheetContext?.sheetWidthMm}
-              sheetHeightMm={sheetContext?.sheetHeightMm}
-            />
+            {readOnly ? null : (
+              <EstimatorPartsSection
+                projectId={projectId}
+                panelId={primaryPanel.id}
+                parts={allParts}
+                sheetWidthMm={sheetContext?.sheetWidthMm}
+                sheetHeightMm={sheetContext?.sheetHeightMm}
+              />
+            )}
           </TabsContent>
 
           <TabsContent value="cut" className="mt-4 min-h-0 flex-1">
@@ -323,16 +366,18 @@ function EstimatorWorkspaceInner({
           </TabsContent>
 
           <TabsContent value="params" className="mt-4 min-h-0 flex-1">
-            <SheetCutParamsPanel
-              projectId={projectId}
-              sheetContext={sheetContext}
-              sheetFormatId={sheetFormatId}
-              machineProfileId={machineProfileId}
-              sheetFormats={sheetFormats}
-              machineProfiles={machineProfiles}
-              cutPlan={cutPlan}
-              partsCount={allParts.length}
-            />
+            {readOnly ? null : (
+              <SheetCutParamsPanel
+                projectId={projectId}
+                sheetContext={sheetContext}
+                sheetFormatId={sheetFormatId}
+                machineProfileId={machineProfileId}
+                sheetFormats={sheetFormats}
+                machineProfiles={machineProfiles}
+                cutPlan={cutPlan}
+                partsCount={allParts.length}
+              />
+            )}
           </TabsContent>
         </Tabs>
       </div>

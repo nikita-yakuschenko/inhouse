@@ -1,6 +1,6 @@
 "use server";
 
-import { requireAppRole } from "@/lib/auth/session";
+import { requireAppRole, requireSessionUser } from "@/lib/auth/session";
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -187,7 +187,11 @@ export async function updateProjectAction(input: {
         machineProfileId: true,
         panels: {
           select: {
-            cutPlans: { take: 1, select: { id: true } },
+            cutPlans: {
+              orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+              take: 1,
+              select: { id: true },
+            },
           },
         },
       },
@@ -294,13 +298,15 @@ export async function updateProjectAction(input: {
     let recalculated = false;
     if (shouldRecalculate) {
       const { calculateProject } = await import("@/features/cut-plans/service");
-      await calculateProject(project.id);
+      const user = await requireSessionUser();
+      await calculateProject(project.id, user.id);
       recalculated = true;
     }
 
     revalidatePath("/");
     revalidatePath("/operator");
     revalidatePath(`/projects/${project.id}`);
+    revalidatePath(`/projects/${project.id}/plans`);
     return {
       ok: true as const,
       name: project.name,
@@ -351,7 +357,13 @@ export async function updateProjectCuttingSetupAction(input: {
         sheetFormatId: true,
         machineProfileId: true,
         panels: {
-          select: { cutPlans: { take: 1, select: { id: true } } },
+          select: {
+            cutPlans: {
+              orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+              take: 1,
+              select: { id: true },
+            },
+          },
         },
       },
     });
