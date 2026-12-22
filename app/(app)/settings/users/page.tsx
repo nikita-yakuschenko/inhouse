@@ -28,12 +28,7 @@ export default async function UsersSettingsPage({
       }
     >
       <div className="flex flex-col gap-6 p-4 lg:p-6">
-        <div>
-          <h2 className="text-lg font-semibold">Пользователи</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Роли и доступ сотрудников. Вход — только через Битрикс24.
-          </p>
-        </div>
+        <h2 className="text-lg font-semibold">Пользователи</h2>
 
         <UsersPanel
           users={data.rows}
