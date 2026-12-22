@@ -42,6 +42,7 @@ import {
 } from "@/features/projects/serialize-project-list";
 import { PROJECT_STATUS_LABELS } from "@/lib/auth/workspace-labels";
 import { projectKindShortLabel } from "@/lib/projects/project-kind";
+import { withNoBreakSpaces } from "@/lib/ui/typography";
 
 function SortableHeader({
   column,
@@ -55,7 +56,7 @@ function SortableHeader({
       type="button"
       variant="ghost"
       size="sm"
-      className="-ml-2 h-8 px-2"
+      className="-ml-2 h-8 px-2 text-[0.8125rem] font-medium"
       onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
     >
       {children}
@@ -95,7 +96,7 @@ export function EstimatorCalculationsTable({
       {
         accessorKey: "name",
         header: ({ column }) => (
-          <SortableHeader column={column}>Зав. № домокомплекта</SortableHeader>
+          <SortableHeader column={column}>{withNoBreakSpaces("Зав. № домокомплекта")}</SortableHeader>
         ),
         cell: ({ row }) => {
           const kindLabel = projectKindShortLabel(row.original.kind);
@@ -113,11 +114,11 @@ export function EstimatorCalculationsTable({
             <div className="min-w-48">
               <div className="flex flex-wrap items-center gap-2">
                 <p className="font-medium">{title}</p>
-                <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                <span className="rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium tracking-normal text-muted-foreground">
                   {kindLabel}
                 </span>
               </div>
-              <p className="mt-0.5 text-xs text-muted-foreground">
+              <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">
                 {row.original.contractNumber
                   ? `договор ${row.original.contractNumber}`
                   : row.original.id}
@@ -147,7 +148,7 @@ export function EstimatorCalculationsTable({
         header: "Статус",
         cell: ({ row }) => (
           <Badge variant="outline">
-            {PROJECT_STATUS_LABELS[row.original.status] ?? row.original.status}
+            {withNoBreakSpaces(PROJECT_STATUS_LABELS[row.original.status] ?? row.original.status)}
           </Badge>
         ),
       },
@@ -205,19 +206,21 @@ export function EstimatorCalculationsTable({
   });
 
   return (
-    <div className="flex flex-col gap-4 pb-6">
-      <div className="flex flex-col gap-3 px-6 pt-6 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col pb-4">
+      <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="relative w-full max-w-sm">
           <IconSearch className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={globalFilter}
             onChange={(event) => setGlobalFilter(event.target.value)}
-            placeholder="Поиск по проекту..."
+            placeholder={withNoBreakSpaces("Поиск по проекту…")}
             className="pl-9"
           />
         </div>
-        <p className="text-sm text-muted-foreground tabular-nums">
-          {table.getFilteredRowModel().rows.length} из {rows.length}
+        <p className="text-[0.9375rem] text-muted-foreground tabular-nums">
+          {withNoBreakSpaces(
+            `${table.getFilteredRowModel().rows.length} из ${rows.length}`,
+          )}
         </p>
       </div>
 
@@ -229,7 +232,7 @@ export function EstimatorCalculationsTable({
                 {headerGroup.headers.map((header, index) => (
                   <TableHead
                     key={header.id}
-                    className={index === 0 ? "pl-6" : index === headerGroup.headers.length - 1 ? "pr-6" : undefined}
+                    className={index === 0 ? "pl-5 sm:pl-6" : index === headerGroup.headers.length - 1 ? "pr-5 sm:pr-6" : undefined}
                   >
                     {header.isPlaceholder
                       ? null
@@ -242,8 +245,8 @@ export function EstimatorCalculationsTable({
           <TableBody>
             {table.getRowModel().rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={columns.length} className="h-32 px-6 text-center text-muted-foreground">
-                  {emptyMessage}
+                <TableCell colSpan={columns.length} className="h-80 px-6 text-center align-middle text-[0.9375rem] text-muted-foreground">
+                  {withNoBreakSpaces(emptyMessage)}
                 </TableCell>
               </TableRow>
             ) : (
@@ -261,9 +264,9 @@ export function EstimatorCalculationsTable({
                       key={cell.id}
                       className={
                         index === 0
-                          ? "pl-6"
+                          ? "pl-5 sm:pl-6"
                           : index === row.getVisibleCells().length - 1
-                            ? "pr-6"
+                            ? "pr-5 sm:pr-6"
                             : undefined
                       }
                     >
@@ -277,9 +280,11 @@ export function EstimatorCalculationsTable({
         </Table>
       </div>
 
-      <div className="flex items-center justify-between px-6">
-        <p className="text-sm text-muted-foreground">
-          Стр. {table.getState().pagination.pageIndex + 1} из {table.getPageCount() || 1}
+      <div className="flex items-center justify-between px-5 pt-4 sm:px-6">
+        <p className="text-[0.9375rem] text-muted-foreground">
+          {withNoBreakSpaces(
+            `Стр. ${table.getState().pagination.pageIndex + 1} из ${table.getPageCount() || 1}`,
+          )}
         </p>
         <div className="flex items-center gap-2">
           <Button
