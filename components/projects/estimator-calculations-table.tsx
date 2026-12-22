@@ -44,6 +44,7 @@ import { PROJECT_STATUS_LABELS } from "@/lib/auth/workspace-labels";
 import { projectKindShortLabel } from "@/lib/projects/project-kind";
 import { projectTechnologyShortLabel } from "@/lib/projects/technology";
 import { withNoBreakSpaces } from "@/lib/ui/typography";
+import { cn } from "@/lib/utils";
 
 function SortableHeader({
   column,
@@ -203,9 +204,11 @@ export function EstimatorCalculationsTable({
     },
   });
 
+  const isEmpty = table.getRowModel().rows.length === 0;
+
   return (
-    <div className="flex flex-col pb-4">
-      <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+    <div className="flex min-h-0 flex-1 flex-col pb-0">
+      <div className="flex shrink-0 flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div className="relative w-full max-w-sm">
           <IconSearch className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -222,9 +225,15 @@ export function EstimatorCalculationsTable({
         </p>
       </div>
 
-      <div className="overflow-hidden border-y">
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 flex-col",
+          !isEmpty &&
+            "[&>[data-slot=table-container]]:h-full [&>[data-slot=table-container]]:overflow-y-auto",
+        )}
+      >
         <Table>
-          <TableHeader>
+          <TableHeader className="sticky top-0 z-10 bg-card">
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
                 {headerGroup.headers.map((header, index) => (
@@ -241,44 +250,42 @@ export function EstimatorCalculationsTable({
             ))}
           </TableHeader>
           <TableBody>
-            {table.getRowModel().rows.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={columns.length} className="h-80 px-6 text-center align-middle text-[0.9375rem] text-muted-foreground">
-                  {withNoBreakSpaces(emptyMessage)}
-                </TableCell>
+            {table.getRowModel().rows.map((row) => (
+              <TableRow
+                key={row.id}
+                tabIndex={0}
+                role="link"
+                className="cursor-pointer hover:bg-muted/40"
+                onClick={() => openProject(row.original.id)}
+                onKeyDown={(event) => handleRowKeyDown(event, row.original.id)}
+              >
+                {row.getVisibleCells().map((cell, index) => (
+                  <TableCell
+                    key={cell.id}
+                    className={
+                      index === 0
+                        ? "pl-5 sm:pl-6"
+                        : index === row.getVisibleCells().length - 1
+                          ? "pr-5 sm:pr-6"
+                          : undefined
+                    }
+                  >
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </TableCell>
+                ))}
               </TableRow>
-            ) : (
-              table.getRowModel().rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  tabIndex={0}
-                  role="link"
-                  className="cursor-pointer hover:bg-muted/40"
-                  onClick={() => openProject(row.original.id)}
-                  onKeyDown={(event) => handleRowKeyDown(event, row.original.id)}
-                >
-                  {row.getVisibleCells().map((cell, index) => (
-                    <TableCell
-                      key={cell.id}
-                      className={
-                        index === 0
-                          ? "pl-5 sm:pl-6"
-                          : index === row.getVisibleCells().length - 1
-                            ? "pr-5 sm:pr-6"
-                            : undefined
-                      }
-                    >
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
-            )}
+            ))}
           </TableBody>
         </Table>
+
+        {isEmpty && (
+          <div className="flex min-h-0 flex-1 items-center justify-center px-6 text-center text-[0.9375rem] text-muted-foreground">
+            {withNoBreakSpaces(emptyMessage)}
+          </div>
+        )}
       </div>
 
-      <div className="flex items-center justify-between px-5 pt-4 sm:px-6">
+      <div className="flex shrink-0 items-center justify-between px-5 py-4 sm:px-6">
         <p className="text-[0.9375rem] text-muted-foreground">
           {withNoBreakSpaces(
             `Стр. ${table.getState().pagination.pageIndex + 1} из ${table.getPageCount() || 1}`,

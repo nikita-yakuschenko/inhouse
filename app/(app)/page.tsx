@@ -25,6 +25,7 @@ export default async function EstimatorHomePage() {
 
   return (
     <AppPage
+      fill
       header={
         <SiteHeader
           breadcrumbs={[
@@ -40,15 +41,15 @@ export default async function EstimatorHomePage() {
         />
       }
     >
-      <div className="mx-auto flex w-full max-w-[88rem] flex-1 flex-col gap-4 px-4 py-4 sm:px-6 md:gap-5 md:py-5 lg:px-8">
-        <Card className="gap-0 overflow-hidden py-0">
-          <CardHeader className="border-b px-5 pt-4 pb-4! sm:px-6">
+      <div className="flex h-full min-h-0 w-full flex-col gap-4 py-4 md:gap-5 md:py-5">
+        <Card className="flex min-h-0 w-full flex-1 flex-col gap-0 overflow-hidden py-0">
+          <CardHeader className="shrink-0 border-b px-5 pt-4 pb-4! sm:px-6">
             <CardTitle>{withNoBreakSpaces(labels.tableTitle)}</CardTitle>
             <CardDescription className="max-w-prose">
               {withNoBreakSpaces(labels.tableDescription)}
             </CardDescription>
           </CardHeader>
-          <CardContent className="px-0 pb-0">
+          <CardContent className="flex min-h-0 flex-1 flex-col px-0 pb-0">
             <EstimatorCalculationsTable
               rows={rows}
               emptyMessage={withNoBreakSpaces(labels.emptyList)}
