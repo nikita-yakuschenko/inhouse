@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { IconAlertCircle, IconCalculator, IconScissors } from "@tabler/icons-react";
+import { IconAlertCircle } from "@tabler/icons-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -57,34 +57,9 @@ export default async function LoginPage({
       <section className="hidden flex-col border-r bg-muted/40 px-12 py-12 lg:flex xl:px-16">
         <Brand />
         <div className="my-auto max-w-md py-12">
-          <p className="text-3xl font-semibold tracking-tight text-balance xl:text-4xl">
-            Расчёт и раскрой панелей дома
+          <p className="text-4xl font-semibold leading-tight tracking-tight text-balance xl:text-5xl">
+            Расчёт и раскрой плитных и погонажных материалов
           </p>
-          <p className="mt-4 text-base text-pretty text-muted-foreground">
-            Smartcut ведёт заказ от расчёта материалов до карты раскроя.
-          </p>
-          <div className="mt-8 flex flex-col gap-3 text-sm">
-            <p className="flex items-start gap-3">
-              <IconCalculator
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-              />
-              <span>
-                <span className="font-medium text-foreground">Сметчик</span>{" "}
-                считает заказы и готовит раскрой.
-              </span>
-            </p>
-            <p className="flex items-start gap-3">
-              <IconScissors
-                aria-hidden="true"
-                className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-              />
-              <span>
-                <span className="font-medium text-foreground">Оператор</span>{" "}
-                получает задания на раскрой.
-              </span>
-            </p>
-          </div>
         </div>
       </section>
 
