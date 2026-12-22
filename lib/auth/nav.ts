@@ -66,11 +66,6 @@ const adminNav: SidebarNavConfig = {
   groupLabel: "Администратор",
   items: [
     estimatorNav.items[0],
-    {
-      title: "Задания",
-      url: "/operator",
-      icon: IconClipboardList,
-    },
     estimatorNav.items[1],
     {
       ...estimatorNav.items[2],

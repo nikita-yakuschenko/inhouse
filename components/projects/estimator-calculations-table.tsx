@@ -42,6 +42,7 @@ import {
 } from "@/features/projects/serialize-project-list";
 import { PROJECT_STATUS_LABELS } from "@/lib/auth/workspace-labels";
 import { projectKindShortLabel } from "@/lib/projects/project-kind";
+import { projectTechnologyShortLabel } from "@/lib/projects/technology";
 import { withNoBreakSpaces } from "@/lib/ui/typography";
 
 function SortableHeader({
@@ -100,12 +101,9 @@ export function EstimatorCalculationsTable({
         ),
         cell: ({ row }) => {
           const kindLabel = projectKindShortLabel(row.original.kind);
-          const technologyLabel =
-            row.original.technology === "pkd"
-              ? "ПКД"
-              : row.original.technology === "md"
-                ? "МД"
-                : null;
+          const technologyLabel = projectTechnologyShortLabel(
+            row.original.technology,
+          );
           const title = technologyLabel
             ? `${row.original.name} · ${technologyLabel}`
             : row.original.name;

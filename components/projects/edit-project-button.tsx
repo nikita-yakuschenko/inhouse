@@ -25,6 +25,7 @@ import type {
 import { updateProjectAction } from "@/features/projects/actions";
 import {
   PROJECT_TECHNOLOGY_OPTIONS,
+  PROJECT_TECHNOLOGY_VALUES,
   type ProjectTechnologyValue,
 } from "@/lib/projects/technology";
 import { cn } from "@/lib/utils";
@@ -91,7 +92,7 @@ export function EditProjectButton({
   ]);
 
   const isSheet = kind === "sheet";
-  const needsTechnology = technology === "pkd" || technology === "md";
+  const needsTechnology = Boolean(technology);
 
   function setupChanged() {
     const materialChanged = (sheetId || null) !== (sheetFormatId || null);
@@ -145,7 +146,10 @@ export function EditProjectButton({
       toast.error("Укажите номер договора");
       return;
     }
-    if (needsTechnology && tech !== "pkd" && tech !== "md") {
+    if (
+      needsTechnology &&
+      !PROJECT_TECHNOLOGY_VALUES.includes(tech as ProjectTechnologyValue)
+    ) {
       toast.error("Выберите технологию");
       return;
     }
