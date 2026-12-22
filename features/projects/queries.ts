@@ -1,10 +1,35 @@
 import prisma from "@/lib/db/prisma";
 import { ensurePanelsForProject } from "@/features/panels/ensure-panels";
+import { paginationWindow } from "@/lib/pagination";
+import type { CutPlanStatus } from "@/app/generated/prisma/client";
+
+/** История расчётов проекта — 20 записей на страницу, как в списке сотрудников. */
+export const CUT_PLAN_HISTORY_PAGE_SIZE = 20;
+
+export type CutPlanHistoryRow = {
+  id: string;
+  createdAt: string;
+  authorName: string | null;
+  machineName: string | null;
+  sheetsCount: number;
+  wastePercent: number | null;
+  status: CutPlanStatus;
+  isCurrent: boolean;
+};
+
+export type CutPlanHistoryPage = {
+  rows: CutPlanHistoryRow[];
+  page: number;
+  pages: number;
+  total: number;
+};
 
 const panelCutPlanInclude = {
-  orderBy: { createdAt: "desc" as const },
+  orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }],
   take: 1,
   include: {
+    createdBy: { select: { name: true } },
+    machineProfile: { select: { name: true } },
     sheets: {
       orderBy: { sheetIndex: "asc" as const },
       include: {
@@ -34,7 +59,7 @@ export async function getProjects() {
         include: {
           parts: { select: { id: true, name: true, code: true, quantity: true } },
           cutPlans: {
-            orderBy: { createdAt: "desc" },
+            orderBy: [{ createdAt: "desc" }, { id: "desc" }],
             take: 1,
             select: {
               id: true,
@@ -54,30 +79,36 @@ export async function getProjects() {
   });
 }
 
-const projectDetailInclude = {
-  material: true,
-  sheetFormat: true,
-  panels: {
-    orderBy: { sortOrder: "asc" as const },
-    include: {
-      parts: {
-        orderBy: [{ code: "asc" as const }, { createdAt: "asc" as const }],
+/** Раскрой проекта: последний по createdAt, либо конкретный расчёт для просмотра истории. */
+function projectDetailInclude(cutPlanId?: string) {
+  return {
+    material: true,
+    sheetFormat: true,
+    panels: {
+      orderBy: { sortOrder: "asc" as const },
+      include: {
+        parts: {
+          orderBy: [{ code: "asc" as const }, { createdAt: "asc" as const }],
+        },
+        cutPlans: {
+          ...panelCutPlanInclude,
+          where: cutPlanId ? { id: cutPlanId } : undefined,
+        },
       },
-      cutPlans: panelCutPlanInclude,
     },
-  },
-  barSegments: { orderBy: { sortOrder: "asc" as const } },
-  barStocks: { orderBy: { sortOrder: "asc" as const } },
-  barCutPlans: {
-    orderBy: { createdAt: "desc" as const },
-    take: 1,
-  },
-};
+    barSegments: { orderBy: { sortOrder: "asc" as const } },
+    barStocks: { orderBy: { sortOrder: "asc" as const } },
+    barCutPlans: {
+      orderBy: { createdAt: "desc" as const },
+      take: 1,
+    },
+  };
+}
 
-export async function getProjectById(projectId: string) {
+export async function getProjectById(projectId: string, cutPlanId?: string) {
   const project = await prisma.project.findUnique({
     where: { id: projectId },
-    include: projectDetailInclude,
+    include: projectDetailInclude(cutPlanId),
   });
 
   if (!project) {
@@ -88,7 +119,7 @@ export async function getProjectById(projectId: string) {
     await ensurePanelsForProject(projectId);
     return prisma.project.findUnique({
       where: { id: projectId },
-      include: projectDetailInclude,
+      include: projectDetailInclude(cutPlanId),
     });
   }
 
@@ -174,7 +205,7 @@ export async function getOperatorAssignments() {
 export async function getLatestCutPlanForPanel(panelId: string) {
   return prisma.cutPlan.findFirst({
     where: { panelId },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     include: {
       sheets: {
         orderBy: { sheetIndex: "asc" },
@@ -186,4 +217,67 @@ export async function getLatestCutPlanForPanel(panelId: string) {
       },
     },
   });
+}
+
+/** Только шапка проекта для страницы истории — без карт раскроя. */
+export async function getProjectHeader(projectId: string) {
+  return prisma.project.findUnique({
+    where: { id: projectId },
+    select: { id: true, name: true, kind: true },
+  });
+}
+
+/** Расчёты проекта с пагинацией: новые сверху, текущий — самый свежий по createdAt. */
+export async function listProjectCutPlans(
+  projectId: string,
+  requestedPage?: number,
+): Promise<CutPlanHistoryPage> {
+  const total = await prisma.cutPlan.count({ where: { projectId } });
+  const { page, pages, skip } = paginationWindow(
+    total,
+    requestedPage,
+    CUT_PLAN_HISTORY_PAGE_SIZE,
+  );
+
+  const [rows, current] = await Promise.all([
+    prisma.cutPlan.findMany({
+      where: { projectId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip,
+      take: CUT_PLAN_HISTORY_PAGE_SIZE,
+      select: {
+        id: true,
+        createdAt: true,
+        status: true,
+        totalSheetsCount: true,
+        wastePercent: true,
+        createdBy: { select: { name: true } },
+        machineProfile: { select: { name: true } },
+      },
+    }),
+    prisma.cutPlan.findFirst({
+      where: { projectId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: { id: true },
+    }),
+  ]);
+
+  return {
+    page,
+    pages,
+    total,
+    rows: rows.map((row) => ({
+      id: row.id,
+      createdAt: row.createdAt.toISOString(),
+      authorName: row.createdBy?.name ?? null,
+      machineName: row.machineProfile?.name ?? null,
+      sheetsCount: row.totalSheetsCount,
+      wastePercent:
+        row.wastePercent === null || row.wastePercent === undefined
+          ? null
+          : Number(row.wastePercent),
+      status: row.status,
+      isCurrent: row.id === current?.id,
+    })),
+  };
 }

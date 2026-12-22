@@ -15,6 +15,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:seed:ptc1": "tsx prisma/seed-ptc1.ts",
     "verify:slice": "tsx scripts/verify-slice.ts",
+    "verify:history": "tsx scripts/verify-history.ts",
     "postinstall": "prisma generate"
   },
   "dependencies": {
