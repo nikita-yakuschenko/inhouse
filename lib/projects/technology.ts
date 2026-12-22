@@ -9,7 +9,7 @@ export const PROJECT_TECHNOLOGY_OPTIONS: {
 }[] = [
   { value: "pkd", label: "ПКД (панельно-каркасная)", shortLabel: "ПКД" },
   { value: "md", label: "МД (модульная)", shortLabel: "МД" },
-  { value: "frame", label: "Каркасная", shortLabel: "Каркасная" },
+  { value: "frame", label: "КД (каркасная)", shortLabel: "КД" },
 ];
 
 export function projectTechnologyLabel(
