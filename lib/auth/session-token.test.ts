@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
-  signSessionToken,
-  verifySessionToken,
+  hashSessionToken,
+  newSessionToken,
+  readSessionToken,
+  signSessionValue,
 } from "@/lib/auth/session-token";
 
 const SECRET = "test-secret-0123456789abcdef0123456789";
@@ -11,58 +13,59 @@ beforeEach(() => {
   process.env.AUTH_SECRET = SECRET;
 });
 
-describe("signSessionToken / verifySessionToken", () => {
-  it("принимает подписанный токен и возвращает userId и срок", () => {
-    const now = 1_700_000_000_000;
-    const token = signSessionToken({ userId: "USER0001", expiresAt: now + 60_000 }, now);
-
-    expect(verifySessionToken(token, now)).toEqual({
-      userId: "USER0001",
-      expiresAt: now + 60_000,
-    });
+describe("session-token", () => {
+  it("выдаёт 64-символьный идентификатор", () => {
+    expect(newSessionToken()).toMatch(/^[0-9a-f]{64}$/);
+    expect(newSessionToken()).not.toBe(newSessionToken());
   });
 
-  it("отклоняет истёкший токен", () => {
-    const now = 1_700_000_000_000;
-    const token = signSessionToken({ userId: "USER0001", expiresAt: now + 1_000 }, now);
+  it("хранит в базе только sha256 от идентификатора", () => {
+    const token = newSessionToken();
 
-    expect(verifySessionToken(token, now + 1_000)).toBeNull();
+    expect(hashSessionToken(token)).toMatch(/^[0-9a-f]{64}$/);
+    expect(hashSessionToken(token)).toBe(hashSessionToken(token));
+    expect(hashSessionToken(token)).not.toBe(token);
+  });
+
+  it("принимает подписанное значение и возвращает идентификатор", () => {
+    const token = newSessionToken();
+
+    expect(readSessionToken(signSessionValue(token))).toBe(token);
   });
 
   it("отклоняет подделку подписи", () => {
-    const now = 1_700_000_000_000;
-    const token = signSessionToken({ userId: "USER0001", expiresAt: now + 60_000 }, now);
-    const [user, expires, signature] = token.split(".");
-    const forgedSignature = `${signature.slice(0, -1)}${signature.endsWith("A") ? "B" : "A"}`;
+    const token = newSessionToken();
+    const [raw, signature] = signSessionValue(token).split(".");
+    const forged = `${signature.slice(0, -1)}${signature.endsWith("A") ? "B" : "A"}`;
 
-    expect(verifySessionToken(`${user}.${expires}.${forgedSignature}`, now)).toBeNull();
+    expect(readSessionToken(`${raw}.${forged}`)).toBeNull();
   });
 
-  it("отклоняет подмену userId при прежней подписи", () => {
-    const now = 1_700_000_000_000;
-    const token = signSessionToken({ userId: "USER0001", expiresAt: now + 60_000 }, now);
-    const [, expires, signature] = token.split(".");
+  it("отклоняет подмену идентификатора при прежней подписи", () => {
+    const token = newSessionToken();
+    const signature = signSessionValue(token).split(".")[1];
 
-    expect(verifySessionToken(`USER0002.${expires}.${signature}`, now)).toBeNull();
+    expect(readSessionToken(`${newSessionToken()}.${signature}`)).toBeNull();
   });
 
-  it("отклоняет токен, подписанный другим ключом", () => {
-    const now = 1_700_000_000_000;
-    const token = signSessionToken({ userId: "USER0001", expiresAt: now + 60_000 }, now);
+  it("отклоняет подпись, сделанную другим ключом", () => {
+    const value = signSessionValue(newSessionToken());
     process.env.AUTH_SECRET = "another-secret-0123456789abcdef01234567";
 
-    expect(verifySessionToken(token, now)).toBeNull();
+    expect(readSessionToken(value)).toBeNull();
   });
 
-  it("отклоняет пустой и мусорный токен", () => {
-    expect(verifySessionToken(undefined)).toBeNull();
-    expect(verifySessionToken("")).toBeNull();
-    expect(verifySessionToken("не-токен")).toBeNull();
+  it("отклоняет пустое и мусорное значение", () => {
+    expect(readSessionToken(undefined)).toBeNull();
+    expect(readSessionToken("")).toBeNull();
+    expect(readSessionToken("не-токен")).toBeNull();
+    expect(readSessionToken(`${newSessionToken()}..`)).toBeNull();
+    expect(readSessionToken(`short.${signSessionValue(newSessionToken()).split(".")[1]}`)).toBeNull();
   });
 
   it("требует AUTH_SECRET не короче 32 символов", () => {
     process.env.AUTH_SECRET = "short";
 
-    expect(() => signSessionToken({ userId: "USER0001", expiresAt: Date.now() })).toThrow();
+    expect(() => signSessionValue(newSessionToken())).toThrow();
   });
 });

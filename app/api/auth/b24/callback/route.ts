@@ -7,7 +7,7 @@ import {
   STATE_COOKIE_NAME,
 } from "@/lib/auth/b24";
 import { resolveB24User } from "@/lib/auth/b24-users";
-import { isSecureRequest, buildSessionCookies } from "@/lib/auth/session";
+import { buildSessionCookie, isSecureRequest } from "@/lib/auth/session";
 
 function failure(request: NextRequest, reason: string) {
   const url = new URL("/login", request.url);
@@ -36,9 +36,15 @@ export async function GET(request: NextRequest) {
       new URL(resolved.user.role === "operator" ? "/operator" : "/", request.url),
     );
 
-    for (const cookie of buildSessionCookies(resolved.user, isSecureRequest(request))) {
-      response.cookies.set(cookie.name, cookie.value, cookie.options);
-    }
+    const cookie = await buildSessionCookie(
+      resolved.user,
+      {
+        userAgent: request.headers.get("user-agent"),
+        ip: request.headers.get("x-forwarded-for"),
+      },
+      isSecureRequest(request),
+    );
+    response.cookies.set(cookie.name, cookie.value, cookie.options);
     response.cookies.delete(STATE_COOKIE_NAME);
 
     return response;

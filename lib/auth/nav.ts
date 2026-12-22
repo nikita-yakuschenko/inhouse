@@ -60,6 +60,29 @@ const operatorNav: SidebarNavConfig = {
   ],
 };
 
+/** Администратор видит сметчика, задания оператора и настройки с пользователями. */
+const adminNav: SidebarNavConfig = {
+  ...estimatorNav,
+  groupLabel: "Администратор",
+  items: [
+    estimatorNav.items[0],
+    {
+      title: "Задания",
+      url: "/operator",
+      icon: IconClipboardList,
+    },
+    estimatorNav.items[1],
+    {
+      ...estimatorNav.items[2],
+      items: [
+        { title: "Оборудование", url: "/settings/equipment" },
+        { title: "Пользователи", url: "/settings/users" },
+      ],
+    },
+  ],
+};
+
 export function getSidebarNav(role: AppRole): SidebarNavConfig {
+  if (role === "admin") return adminNav;
   return role === "operator" ? operatorNav : estimatorNav;
 }

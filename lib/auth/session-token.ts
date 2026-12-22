@@ -1,9 +1,9 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 /**
- * Подписанный токен сессии: "<userId>.<expiresAtMs>.<hmac>".
- * Только node:crypto, без внешних библиотек — модуль безопасно импортировать
- * и в route handlers, и в proxy.
+ * Cookie сессии: "<случайный идентификатор>.<подпись HMAC-SHA256>".
+ * В базе лежит только sha256 от идентификатора, поэтому украденная база
+ * не даёт готовых cookie. Модуль без Prisma и next/* — его можно звать из proxy.
  */
 export const SESSION_COOKIE_NAME = "smartcut_session";
 
@@ -11,60 +11,52 @@ export const SESSION_COOKIE_NAME = "smartcut_session";
 export const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 
 const SECRET_MIN_LENGTH = 32;
-
-export type SessionPayload = {
-  userId: string;
-  expiresAt: number;
-};
+const TOKEN_PATTERN = /^[0-9a-f]{64}$/;
 
 function readSecret(): string {
   const secret = process.env.AUTH_SECRET;
 
   if (!secret || secret.length < SECRET_MIN_LENGTH) {
-    throw new Error(
-      `AUTH_SECRET не задан или короче ${SECRET_MIN_LENGTH} символов`,
-    );
+    throw new Error(`AUTH_SECRET не задан или короче ${SECRET_MIN_LENGTH} символов`);
   }
 
   return secret;
 }
 
-function sign(payload: string): Buffer {
-  return createHmac("sha256", readSecret()).update(payload).digest();
+export function newSessionToken(): string {
+  return randomBytes(32).toString("hex");
 }
 
-export function signSessionToken(
-  payload: SessionPayload,
-  now: number = Date.now(),
-): string {
-  const expiresAt = payload.expiresAt || now + SESSION_MAX_AGE_SECONDS * 1000;
-  const body = `${payload.userId}.${expiresAt}`;
-  const signature = sign(body).toString("base64url");
-
-  return `${body}.${signature}`;
+export function hashSessionToken(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
 }
 
-/** Возвращает данные сессии или null, если токен подделан или просрочен. */
-export function verifySessionToken(
-  token: string | undefined,
-  now: number = Date.now(),
-): SessionPayload | null {
-  if (!token) return null;
+function sign(token: string): Buffer {
+  return createHmac("sha256", readSecret()).update(token).digest();
+}
 
-  const parts = token.split(".");
-  if (parts.length !== 3) return null;
+export function signSessionValue(token: string): string {
+  return `${token}.${sign(token).toString("base64url")}`;
+}
 
-  const [userId, expiresAtRaw, signature] = parts;
-  if (!userId || !expiresAtRaw || !signature) return null;
+/** Идентификатор из cookie или null, если cookie подделана, чужая или отсутствует. */
+export function readSessionToken(value: string | undefined): string | null {
+  if (!value) return null;
 
-  const expected = sign(`${userId}.${expiresAtRaw}`);
+  const [token, signature, extra] = value.split(".");
+  if (extra !== undefined || !token || !signature || !TOKEN_PATTERN.test(token)) return null;
+
+  let expected: Buffer;
+  try {
+    expected = sign(token);
+  } catch {
+    // Без AUTH_SECRET сессии недействительны: вход заново после настройки.
+    return null;
+  }
+
   const received = Buffer.from(signature, "base64url");
-
   if (received.length !== expected.length) return null;
   if (!timingSafeEqual(received, expected)) return null;
 
-  const expiresAt = Number(expiresAtRaw);
-  if (!Number.isFinite(expiresAt) || expiresAt <= now) return null;
-
-  return { userId, expiresAt };
+  return token;
 }

@@ -2,7 +2,11 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { proxy } from "../../proxy";
-import { signSessionToken, SESSION_COOKIE_NAME } from "@/lib/auth/session-token";
+import {
+  newSessionToken,
+  SESSION_COOKIE_NAME,
+  signSessionValue,
+} from "@/lib/auth/session-token";
 
 beforeEach(() => {
   process.env.AUTH_SECRET = "test-secret-0123456789abcdef0123456789";
@@ -33,24 +37,26 @@ describe("proxy", () => {
     expect(location(proxy(request("/catalog/materials")))).toBe("/login");
   });
 
-  it("пропускает запрос с валидной сессией", () => {
-    const session = signSessionToken({ userId: "USER0001", expiresAt: Date.now() + 60_000 });
-    const response = proxy(request("/projects/PRJTEST1", session));
+  it("пропускает запрос с подписанной сессией", () => {
+    const response = proxy(request("/projects/PRJTEST1", signSessionValue(newSessionToken())));
 
     expect(response.status).toBe(200);
     expect(response.headers.get("location")).toBeNull();
   });
 
-  it("редиректит запрос с просроченной или подделанной сессией", () => {
-    const expired = signSessionToken({ userId: "USER0001", expiresAt: Date.now() - 1_000 });
+  it("редиректит запрос с подделанной сессией", () => {
+    const value = signSessionValue(newSessionToken());
+    const [token, signature] = value.split(".");
+    const forged = `${token}.${signature.slice(0, -1)}${signature.endsWith("A") ? "B" : "A"}`;
 
-    expect(location(proxy(request("/", expired)))).toBe("/login");
-    expect(location(proxy(request("/", "USER0001.99999999999999.forged")))).toBe("/login");
+    expect(location(proxy(request("/", forged)))).toBe("/login");
+    expect(location(proxy(request("/", `${newSessionToken()}.${signature}`)))).toBe("/login");
   });
 
   it("не трогает /login и /api/auth/*", () => {
     expect(proxy(request("/login")).headers.get("location")).toBeNull();
     expect(proxy(request("/api/auth/b24/start")).headers.get("location")).toBeNull();
+    expect(proxy(request("/api/auth/b24/install")).headers.get("location")).toBeNull();
     expect(proxy(request("/api/auth/logout")).headers.get("location")).toBeNull();
   });
 });

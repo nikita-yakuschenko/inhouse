@@ -34,7 +34,7 @@ export default async function AppLayout({
       <AppSidebar
         variant="inset"
         role={user.role}
-        user={{ name: user.name, email: user.email }}
+        user={{ name: user.name, email: user.email, avatar: user.photoUrl ?? "" }}
         recentProjects={recentProjects}
       />
       <SidebarInset className="min-h-0 overflow-hidden">{children}</SidebarInset>

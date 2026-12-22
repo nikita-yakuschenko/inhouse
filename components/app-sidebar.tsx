@@ -22,7 +22,7 @@ export function AppSidebar({
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
   role: AppRole;
-  user: { name: string; email: string };
+  user: { name: string; email: string; avatar: string };
   recentProjects: { id: string; name: string }[];
 }) {
   const nav = getSidebarNav(role);
@@ -43,7 +43,7 @@ export function AppSidebar({
         ) : null}
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={{ ...user, avatar: "" }} role={role} />
+        <NavUser user={user} role={role} />
       </SidebarFooter>
     </Sidebar>
   );
