@@ -15,18 +15,14 @@ import {
 import { getSidebarNav } from "@/lib/auth/nav";
 import type { AppRole } from "@/lib/auth/roles";
 
-const demoUser = {
-  name: "Демо-пользователь",
-  email: "demo@smartcut.local",
-  avatar: "",
-};
-
 export function AppSidebar({
   role,
+  user,
   recentProjects,
   ...props
 }: React.ComponentProps<typeof Sidebar> & {
   role: AppRole;
+  user: { name: string; email: string; avatar: string };
   recentProjects: { id: string; name: string }[];
 }) {
   const nav = getSidebarNav(role);
@@ -47,7 +43,7 @@ export function AppSidebar({
         ) : null}
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={demoUser} role={role} />
+        <NavUser user={user} role={role} />
       </SidebarFooter>
     </Sidebar>
   );

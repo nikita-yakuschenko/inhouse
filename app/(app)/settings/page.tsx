@@ -7,7 +7,7 @@ import { requireAppRole } from "@/lib/auth/session";
 export const dynamic = "force-dynamic";
 
 export default async function SettingsPage() {
-  await requireAppRole("estimator");
+  const role = await requireAppRole("estimator");
 
   return (
     <AppPage
@@ -38,6 +38,17 @@ export default async function SettingsPage() {
               Станки и ширина пропила
             </p>
           </Link>
+          {role === "admin" ? (
+            <Link
+              href="/settings/users"
+              className="rounded-xl border bg-card p-5 transition-colors hover:bg-muted/40"
+            >
+              <p className="font-medium">Пользователи</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Роли и доступ сотрудников
+              </p>
+            </Link>
+          ) : null}
         </div>
       </div>
     </AppPage>

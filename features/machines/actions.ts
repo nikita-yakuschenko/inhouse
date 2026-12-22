@@ -1,5 +1,7 @@
 "use server";
 
+import { requireAppRole } from "@/lib/auth/session";
+
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -42,6 +44,8 @@ function revalidateMachinePaths() {
 const nameSchema = z.string().trim().min(1, "Укажите название станка");
 
 export async function createMachineProfileAction(formData: FormData) {
+  await requireAppRole("estimator");
+
   const nameParsed = nameSchema.safeParse(formData.get("name"));
   const kerfRaw = formData.get("defaultKerfMm");
   const kerf = parseKerfMm(kerfRaw);
@@ -94,6 +98,8 @@ export async function createMachineProfileAction(formData: FormData) {
 }
 
 export async function updateMachineProfileAction(formData: FormData) {
+  await requireAppRole("estimator");
+
   const idParsed = entityIdSchema.safeParse(formData.get("id"));
   const nameParsed = nameSchema.safeParse(formData.get("name"));
   const kerfRaw = formData.get("defaultKerfMm");
@@ -153,6 +159,8 @@ export async function updateMachineProfileAction(formData: FormData) {
 }
 
 export async function deleteMachineProfileAction(machineId: string) {
+  await requireAppRole("estimator");
+
   if (!entityIdSchema.safeParse(machineId).success) {
     return { ok: false as const, error: "Некорректный идентификатор" };
   }

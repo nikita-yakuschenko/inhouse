@@ -1,36 +1,90 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Smartcut — сервис технологического раскроя
 
-## Getting Started
+Next.js 16 (App Router), React 19, Prisma 7 с адаптером `pg`, PostgreSQL.
 
-First, run the development server:
+## Запуск
 
 ```bash
+npm install
+cp .env.example .env.local   # и заполнить значения
+npm run db:push              # схема применяется через db push, миграций в проекте нет
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Приложение откроется на [http://localhost:3000](http://localhost:3000) — без сессии оно
+перенаправит на `/login`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+После обновления схемы (поля `bitrix_user_id`, `is_active`, `photo_url`, `last_seen_at` у
+`users` и таблица `sessions`) на стенде нужно один раз выполнить `npm run db:push`.
+Миграций в проекте нет.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Вход через Битрикс24
 
-## Learn More
+Вход только для сотрудников портала Битрикс24 (локальное приложение, полный протокол
+OAuth 2.0). Пароли в приложении не используются.
 
-To learn more about Next.js, take a look at the following resources:
+- `GET /login` — страница входа с кнопкой «Войти через Битрикс24»;
+- `GET /api/auth/b24/start` — редирект на `<B24_PORTAL_URL>/oauth/authorize/` с `client_id`,
+  `response_type=code`, `redirect_uri` и `state`;
+- `GET /api/auth/b24/callback` — обмен кода на токен на сервере авторизации
+  `https://oauth.bitrix24.tech/oauth/token/`, запрос профиля `user.current`, поиск или
+  создание сотрудника, синхронизация роли и фото, установка сессии;
+- `POST /api/auth/b24/install` — установка локального приложения (`ONAPPINSTALL`): отвечает
+  `200` с пустым телом, ключи и токены установки не сохраняются;
+- `POST /api/auth/logout` — выход, закрытие записи сессии в базе и возврат на `/login`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Сессия хранится в таблице `sessions`. Cookie `smartcut_session` (`HttpOnly`, `SameSite=Lax`,
+`Secure` при HTTPS, 7 дней) содержит только случайный идентификатор и подпись HMAC-SHA256 на
+`AUTH_SECRET`; в базе лежит `sha256` от идентификатора. Сервер проверяет запись в базе на
+каждом запросе, поэтому смена роли и отключение сотрудника действуют в открытых сессиях
+сразу. Подпись — `lib/auth/session-token.ts`, сессии — `lib/auth/session-store.ts`,
+проверки доступа — `lib/auth/session.ts`. `proxy.ts` закрывает всё, кроме `/login`,
+`/api/auth/*` и статики.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Переменные окружения
 
-## Deploy on Vercel
+| Переменная | Обязательно | Описание |
+| --- | --- | --- |
+| `DATABASE_URL` | да | строка подключения PostgreSQL |
+| `B24_PORTAL_URL` | да | адрес портала, например `https://example.bitrix24.ru` |
+| `B24_CLIENT_ID` | да | `client_id` приложения |
+| `B24_CLIENT_SECRET` | да | `client_secret` приложения, уходит только на `oauth.bitrix24.tech` |
+| `AUTH_SECRET` | да | ключ подписи сессии, не короче 32 символов |
+| `B24_REDIRECT_URI` | нет | по умолчанию `https://<хост запроса>/api/auth/b24/callback` |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Ключи и секреты хранятся только в переменных окружения, в репозитории их нет.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+### Роли
+
+Роль хранится в `users.role` и читается только на сервере. Допустимые значения:
+
+- `estimator` — сметчик, видит расчёты и справочники;
+- `operator` — оператор, видит задания;
+- `admin` — администратор: видит всё, что видят сметчик и оператор, плюс настройки и
+  страницу «Пользователи».
+
+Новый сотрудник при первом входе создаётся в первой организации (по `created_at`) с ролью
+`estimator`. Администратор портала Битрикс24 (поле `ADMIN` в `user.current`, иначе метод
+`user.admin`) при каждом входе становится `admin`; если права администратора в портале
+пропали, локальный `admin` возвращается в `estimator`. Локальные `estimator` и `operator`
+при входе не меняются.
+
+Сотрудник с `users.is_active = false` или неактивный в портале не войдёт и увидит причину на
+`/login`.
+
+### Пользователи
+
+`/settings/users` доступна только роли `admin` (остальным — 404). Таблица показывает фото,
+имя, email, роль, доступ и последний вход; поиск по имени и email идёт на сервере, по 20
+человек на страницу, `q` и `page` хранятся в URL. Изменения — через server actions с
+серверной проверкой администратора. Запрещено понижать и отключать себя и отключать
+последнего активного администратора. Последний вход — `users.last_seen_at`, фото —
+`users.photo_url` (абсолютный адрес из `PERSONAL_PHOTO`, обновляется при каждом входе).
+
+## Проверки
+
+```bash
+npm test       # vitest
+npm run lint   # eslint
+npm run build  # production-сборка
+```

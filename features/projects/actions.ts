@@ -1,5 +1,7 @@
 "use server";
 
+import { requireAppRole } from "@/lib/auth/session";
+
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import prisma from "@/lib/db/prisma";
@@ -24,6 +26,8 @@ const createProjectSchema = z.object({
 });
 
 export async function createProjectAction(formData: FormData) {
+  await requireAppRole("estimator");
+
   const kindRaw = String(formData.get("kind") ?? "sheet");
   const parsed = createProjectSchema.safeParse({
     name: formData.get("name"),
@@ -163,6 +167,8 @@ export async function updateProjectAction(input: {
   sheetFormatId?: string | null;
   machineProfileId?: string | null;
 }) {
+  await requireAppRole("estimator");
+
   const parsed = updateProjectSchema.safeParse(input);
 
   if (!parsed.success) {
@@ -317,6 +323,8 @@ export async function updateProjectCuttingSetupAction(input: {
   sheetFormatId?: string | null;
   machineProfileId?: string | null;
 }) {
+  await requireAppRole("estimator");
+
   const parsed = z
     .object({
       projectId: entityIdSchema,
@@ -376,6 +384,8 @@ export async function updateProjectCuttingSetupAction(input: {
 }
 
 export async function deleteProjectAction(projectId: string) {
+  await requireAppRole("estimator");
+
   const parsed = entityIdSchema.safeParse(projectId);
   if (!parsed.success) {
     return { ok: false as const, error: "Некорректный идентификатор проекта" };

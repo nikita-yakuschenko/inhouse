@@ -27,7 +27,7 @@ export const dynamic = "force-dynamic";
 
 export default async function OperatorAssignmentsPage() {
   const role = await getAppRole();
-  if (role !== "operator") {
+  if (role !== "operator" && role !== "admin") {
     redirect("/");
   }
 

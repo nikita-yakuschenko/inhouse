@@ -1,5 +1,7 @@
 "use server";
 
+import { requireAppRole } from "@/lib/auth/session";
+
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -26,6 +28,8 @@ const sheetMaterialSchema = z.object({
 
 /** Один листовой материал со всеми характеристиками: название, толщина, размер листа. */
 export async function createMaterialAction(formData: FormData) {
+  await requireAppRole("estimator");
+
   const parsed = sheetMaterialSchema.safeParse({
     name: formData.get("name"),
     thicknessMm: parseMmNumber(formData.get("thicknessMm")),
@@ -99,6 +103,8 @@ export async function createMaterialAction(formData: FormData) {
 }
 
 export async function deleteMaterialAction(sheetFormatId: string) {
+  await requireAppRole("estimator");
+
   if (!/^[0-9A-Z]{8}$/.test(sheetFormatId)) {
     return { ok: false as const, error: "Некорректный идентификатор материала" };
   }

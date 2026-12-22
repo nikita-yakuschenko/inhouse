@@ -95,16 +95,45 @@ model User {
   organizationId String   @map("organization_id")
   name           String
   email          String   @unique
-  passwordHash   String   @map("password_hash")
+  /** Пароли не используются: вход только через Битрикс24. Поле оставлено для совместимости. */
+  passwordHash   String?  @map("password_hash")
   role           String
+  /** ID сотрудника в портале Битрикс24 */
+  bitrixUserId   Int?     @unique @map("bitrix_user_id")
+  isActive       Boolean  @default(true) @map("is_active")
+  /** Абсолютный адрес фото из PERSONAL_PHOTO, обновляется при каждом входе. */
+  photoUrl       String?  @map("photo_url")
+  /** Последний успешный вход. */
+  lastSeenAt     DateTime? @map("last_seen_at")
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
   organization Organization @relation(fields: [organizationId], references: [id])
   projects     Project[]    @relation("ProjectCreator")
   cutPlans     CutPlan[]    @relation("CutPlanCreator")
+  sessions     Session[]
 
   @@map("users")
+}
+
+/** Серверная сессия: в id — sha256 от идентификатора из cookie, сам идентификатор в базе не хранится. */
+model Session {
+  id         String   @id @db.Char(64)
+  userId     String   @map("user_id")
+  /** Роль на момент создания; права всё равно проверяются по User.role. */
+  role       String
+  userAgent  String?  @map("user_agent")
+  ip         String?
+  createdAt  DateTime @default(now()) @map("created_at")
+  expiresAt  DateTime @map("expires_at")
+  /** Последняя активность; при продлении обновляется вместе с expiresAt. */
+  lastUsedAt DateTime @map("last_used_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
 }
 
 model Material {
