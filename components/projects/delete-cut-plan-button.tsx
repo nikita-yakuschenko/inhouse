@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { IconTrash } from "@tabler/icons-react";
 import { toast } from "sonner";
 
+import { deleteBarCutPlanAction } from "@/features/bar-cut-plans/actions";
 import { deleteCutPlanAction } from "@/features/cut-plans/actions";
 import { confirmToast } from "@/lib/ui/notify";
 
@@ -12,12 +13,14 @@ type DeleteCutPlanButtonProps = {
   projectId: string;
   cutPlanId: string;
   createdAtLabel: string;
+  kind?: "sheet" | "bar";
 };
 
 export function DeleteCutPlanButton({
   projectId,
   cutPlanId,
   createdAtLabel,
+  kind = "sheet",
 }: DeleteCutPlanButtonProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -34,7 +37,10 @@ export function DeleteCutPlanButton({
         new Promise<void>((resolve) => {
           startTransition(async () => {
             try {
-              const result = await deleteCutPlanAction(projectId, cutPlanId);
+              const result =
+                kind === "bar"
+                  ? await deleteBarCutPlanAction(projectId, cutPlanId)
+                  : await deleteCutPlanAction(projectId, cutPlanId);
               if (!result.ok) {
                 toast.error(result.error);
                 return;

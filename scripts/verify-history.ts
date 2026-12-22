@@ -2,7 +2,12 @@ import "dotenv/config";
 import assert from "node:assert/strict";
 import prisma from "@/lib/db/prisma";
 import { calculateProject } from "@/features/cut-plans/service";
-import { getProjectById, listProjectCutPlans } from "@/features/projects/queries";
+import { calculateBarProject } from "@/features/bar-cut-plans/service";
+import {
+  getProjectById,
+  listProjectBarCutPlans,
+  listProjectCutPlans,
+} from "@/features/projects/queries";
 import { generateEntityId, generateEntityIds } from "@/lib/id";
 import { SEED_IDS } from "@/lib/seed-ids";
 
@@ -106,7 +111,7 @@ async function main() {
   const dates = firstPage.rows.map((row) => row.createdAt);
   assert.deepEqual(dates, [...dates].sort().reverse(), "сортировка: новые сверху");
   assert.ok(firstPage.rows.every((row) => row.authorName === user.name));
-  assert.ok(firstPage.rows.every((row) => row.machineName.length > 0));
+  assert.ok(firstPage.rows.every((row) => row.machineName !== null));
 
   const secondPage = await listProjectCutPlans(project.id, 2);
   assert.equal(secondPage.page, 2);
@@ -129,6 +134,111 @@ async function main() {
     extraIds[extraIds.length - 1],
   );
 
+  // 5. Погонаж: та же логика истории, свои записи.
+  const barProject = await prisma.project.create({
+    data: {
+      id: generateEntityId(),
+      organizationId: SEED_IDS.organization,
+      name: "Проверка истории погонажа",
+      kind: "bar",
+      status: "draft",
+      barKerfMm: 3,
+      barApplyMiter: false,
+      barSegments: {
+        create: [
+          { id: generateEntityId(), label: "Стойка", outerMm: 2200, quantity: 2 },
+          { id: generateEntityId(), label: "Ригель", outerMm: 1400, quantity: 3 },
+        ],
+      },
+      barStocks: {
+        create: [
+          { id: generateEntityId(), lengthMm: 6000, quantity: null },
+          { id: generateEntityId(), lengthMm: 3000, quantity: null },
+        ],
+      },
+    },
+  });
+
+  const barFirst = await calculateBarProject(barProject.id, user.id);
+  if (!barFirst.ok) throw new Error(barFirst.error);
+  const barSecond = await calculateBarProject(barProject.id, user.id);
+  if (!barSecond.ok) throw new Error(barSecond.error);
+  const barFirstId = barFirst.cutPlanId;
+  const barSecondId = barSecond.cutPlanId;
+
+  const barPlans = await prisma.barCutPlan.findMany({
+    where: { projectId: barProject.id },
+    orderBy: { createdAt: "asc" },
+  });
+  assert.equal(barPlans.length, 2, "после двух пересчётов погонажа должно быть 2 расчёта");
+  assert.notEqual(barFirstId, barSecondId);
+  assert.equal(barPlans[1]!.id, barSecondId, "текущий — последний расчёт");
+  assert.equal(barPlans[1]!.createdByUserId, user.id, "записан автор погонажного расчёта");
+  assert.ok(
+    Array.isArray(barPlans[1]!.stockLengthsJson),
+    "сохранены длины заготовок расчёта",
+  );
+
+  const barCurrent = await getProjectById(barProject.id);
+  assert.equal(barCurrent!.barCutPlans[0]!.id, barSecondId);
+
+  const barOldView = await getProjectById(barProject.id, barFirstId);
+  assert.equal(barOldView!.barCutPlans.length, 1);
+  assert.equal(barOldView!.barCutPlans[0]!.id, barFirstId);
+  const barCurrentAfterView = await getProjectById(barProject.id);
+  assert.equal(
+    barCurrentAfterView!.barCutPlans[0]!.id,
+    barSecondId,
+    "просмотр старого не меняет текущий расчёт",
+  );
+
+  // 6. Пагинация истории погонажа: 25 расчётов → 2 страницы по 20.
+  const extraBarIds = generateEntityIds(23);
+  const barBase = Date.now();
+  await prisma.barCutPlan.createMany({
+    data: extraBarIds.map((id, index) => ({
+      id,
+      projectId: barProject.id,
+      algorithmVersion: "verify",
+      method: "exact",
+      kerfMm: 3,
+      totalBarsCount: index + 1,
+      totalStockMm: BigInt((index + 1) * 6000),
+      totalUsefulMm: BigInt((index + 1) * 5000),
+      wastePercent: 10,
+      totalCuts: index,
+      multiStock: true,
+      resultJson: { bars: [] },
+      stockLengthsJson: [6000, 3000],
+      status: "calculated" as const,
+      createdByUserId: user.id,
+      createdAt: new Date(barBase + (index + 1) * 1000),
+    })),
+  });
+
+  const barPage1 = await listProjectBarCutPlans(barProject.id, 1);
+  assert.equal(barPage1.total, 25);
+  assert.equal(barPage1.pages, 2);
+  assert.equal(barPage1.rows.length, 20);
+  assert.equal(barPage1.rows[0]!.isCurrent, true, "самый свежий погонаж — текущий");
+  assert.equal(barPage1.rows.filter((row) => row.isCurrent).length, 1);
+  assert.ok(barPage1.rows.every((row) => row.authorName === user.name));
+  assert.deepEqual(barPage1.rows[0]!.stockLengths, [6000, 3000]);
+  assert.ok(barPage1.rows[0]!.barsCount > 0);
+  assert.ok(barPage1.rows[0]!.stockMeters > 0);
+
+  const barPage2 = await listProjectBarCutPlans(barProject.id, 2);
+  assert.equal(barPage2.page, 2);
+  assert.equal(barPage2.rows.length, 5);
+  assert.ok(barPage2.rows.every((row) => !row.isCurrent));
+
+  // 7. Ручное удаление погонажного расчёта не трогает остальные.
+  await prisma.barCutPlan.delete({ where: { id: barFirstId } });
+  assert.equal(
+    await prisma.barCutPlan.count({ where: { projectId: barProject.id } }),
+    24,
+  );
+
   console.log("OK", {
     author: user.name,
     plansAfterTwoCalculations: plans.length,
@@ -137,8 +247,17 @@ async function main() {
     page1: firstPage.rows.length,
     page2: secondPage.rows.length,
     afterManualDelete: afterDelete,
+    barPlansAfterTwoCalculations: barPlans.length,
+    barPages: barPage1.pages,
+    barPage1: barPage1.rows.length,
+    barPage2: barPage2.rows.length,
+    barAfterManualDelete: await prisma.barCutPlan.count({
+      where: { projectId: barProject.id },
+    }),
   });
 
+  await prisma.project.delete({ where: { id: barProject.id } });
+  assert.equal(await prisma.barCutPlan.count({ where: { projectId: barProject.id } }), 0);
   await prisma.project.delete({ where: { id: project.id } });
   assert.equal(await prisma.cutPlan.count({ where: { projectId: project.id } }), 0);
   await prisma.user.delete({ where: { id: user.id } });

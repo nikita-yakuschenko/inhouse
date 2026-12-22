@@ -118,7 +118,10 @@ export function buildBarStockSpecs(
   return { specs, error: null };
 }
 
-export async function calculateBarProject(projectId: string): Promise<
+export async function calculateBarProject(
+  projectId: string,
+  createdByUserId?: string | null,
+): Promise<
   | { ok: true; result: CuttingResult; cutPlanId: string }
   | { ok: false; error: string }
 > {
@@ -180,8 +183,10 @@ export async function calculateBarProject(projectId: string): Promise<
   }
 
   const cutPlanId = generateEntityId();
+  const stockLengths = [...new Set(result.bars.map((bar) => bar.stockLengthMm))].sort(
+    (a, b) => b - a,
+  );
   await prisma.$transaction(async (tx) => {
-    await tx.barCutPlan.deleteMany({ where: { projectId } });
     await tx.barCutPlan.create({
       data: {
         id: cutPlanId,
@@ -196,6 +201,9 @@ export async function calculateBarProject(projectId: string): Promise<
         totalCuts: result.totalCuts,
         multiStock: result.multiStock,
         resultJson: result as unknown as object,
+        stockLengthsJson: stockLengths,
+        status: "calculated",
+        createdByUserId: createdByUserId ?? null,
       },
     });
     await tx.project.update({

@@ -9,9 +9,11 @@ import {
 import {
   IconAlertCircle,
   IconDownload,
+  IconHistory,
   IconPlus,
   IconTrash,
 } from "@tabler/icons-react";
+import Link from "next/link";
 import { toast } from "sonner";
 
 import { CuttingBarDiagram } from "@/components/bar/bar-diagram";
@@ -143,7 +145,17 @@ function applyImportedSegments(
   };
 }
 
-export function BarWorkspace({ initial }: { initial: BarWorkspaceSnapshot }) {
+export function BarWorkspace({
+  initial,
+  readOnlyPlan = null,
+}: {
+  initial: BarWorkspaceSnapshot;
+  readOnlyPlan?: {
+    createdAtLabel: string;
+    authorName: string | null;
+  } | null;
+}) {
+  const readOnly = Boolean(readOnlyPlan);
   const [rows, setRows] = useState<PieceRow[]>(() => rowsFromSnapshot(initial));
   const [stockRows, setStockRows] = useState<StockRow[]>(() =>
     stocksFromSnapshot(initial),
@@ -156,7 +168,7 @@ export function BarWorkspace({ initial }: { initial: BarWorkspaceSnapshot }) {
   const [importSegmentText, setImportSegmentText] = useState("");
   const [importNotice, setImportNotice] = useState<string | null>(null);
   const [mainTab, setMainTab] = useState<"parts" | "cut" | "spec" | "params">(
-    initial.result ? "cut" : "parts",
+    initial.result || readOnly ? "cut" : "parts",
   );
   const [pending, startTransition] = useTransition();
 
@@ -409,9 +421,11 @@ export function BarWorkspace({ initial }: { initial: BarWorkspaceSnapshot }) {
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b px-4 py-3 lg:px-6">
         <div className="min-w-0">
           <p className="text-sm font-medium text-foreground">{projectTitle}</p>
-          <p className="text-xs text-muted-foreground">
-            {tableStats.types} типов · {tableStats.pieces} дет.
-          </p>
+          {readOnly ? null : (
+            <p className="text-xs text-muted-foreground">
+              {tableStats.types} типов · {tableStats.pieces} дет.
+            </p>
+          )}
         </div>
         {result ? (
           <>
@@ -425,6 +439,18 @@ export function BarWorkspace({ initial }: { initial: BarWorkspaceSnapshot }) {
           <Badge variant="outline">Раскрой не рассчитан</Badge>
         )}
         <div className="ml-auto flex flex-wrap items-end justify-end gap-2">
+          <Button asChild variant="outline" className="gap-2">
+            <Link
+              href={
+                readOnly
+                  ? `/projects/${initial.projectId}`
+                  : `/projects/${initial.projectId}/plans`
+              }
+            >
+              <IconHistory className="size-4" />
+              {readOnly ? "К текущему расчёту" : "История расчётов"}
+            </Link>
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -441,9 +467,19 @@ export function BarWorkspace({ initial }: { initial: BarWorkspaceSnapshot }) {
             <IconDownload className="size-4" />
             Скачать PDF
           </Button>
-          <CutCalculateButton pending={pending} onClick={handleCalculate} />
+          {readOnly ? null : (
+            <CutCalculateButton pending={pending} onClick={handleCalculate} />
+          )}
         </div>
       </div>
+
+      {readOnlyPlan ? (
+        <p className="shrink-0 border-b bg-muted/40 px-4 py-2 text-xs text-muted-foreground lg:px-6">
+          Просмотр сохранённого расчёта от {readOnlyPlan.createdAtLabel}
+          {readOnlyPlan.authorName ? ` · ${readOnlyPlan.authorName}` : ""}. Пересчёт и
+          правки недоступны — откройте текущий расчёт проекта в рабочем режиме.
+        </p>
+      ) : null}
 
       <div className="min-h-0 flex-1 overflow-auto p-4 lg:p-6">
         <Tabs
@@ -455,10 +491,12 @@ export function BarWorkspace({ initial }: { initial: BarWorkspaceSnapshot }) {
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <TabsList>
-              <TabsTrigger value="parts">Детали</TabsTrigger>
+              {readOnly ? null : <TabsTrigger value="parts">Детали</TabsTrigger>}
               <TabsTrigger value="cut">Карта раскроя</TabsTrigger>
               <TabsTrigger value="spec">Спецификация</TabsTrigger>
-              <TabsTrigger value="params">Параметры раскроя</TabsTrigger>
+              {readOnly ? null : (
+                <TabsTrigger value="params">Параметры раскроя</TabsTrigger>
+              )}
             </TabsList>
           </div>
 
