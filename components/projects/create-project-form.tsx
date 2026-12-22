@@ -1,19 +1,15 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-
-import { createProjectAction } from "@/features/projects/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { projectKindSelectLabel } from "@/lib/projects/project-kind";
+import type { ProjectKindValue } from "@/lib/projects/project-kind";
 import { cn } from "@/lib/utils";
 
-export type CatalogMaterialOption = {
+export type CatalogMachineOption = {
   id: string;
   name: string;
+  isDefault: boolean;
 };
 
 export type CatalogSheetFormatOption = {
@@ -24,12 +20,6 @@ export type CatalogSheetFormatOption = {
   heightMm: number;
   thicknessMm: number;
   material: { name: string };
-};
-
-export type CatalogMachineOption = {
-  id: string;
-  name: string;
-  isDefault: boolean;
 };
 
 const fieldClassName = cn(
@@ -48,59 +38,30 @@ const selectClassName = cn(
 );
 
 export function CreateProjectForm({
-  materials: _materials,
-  sheetFormats: _sheetFormats,
+  kind,
   machineProfiles,
-  submitLabel = "Создать проект",
+  pending = false,
+  onSubmit,
+  formId,
+  submitLabel = "Создать расчёт",
+  showSubmit = true,
 }: {
-  materials: CatalogMaterialOption[];
-  sheetFormats: CatalogSheetFormatOption[];
+  kind: ProjectKindValue;
   machineProfiles: CatalogMachineOption[];
+  pending?: boolean;
+  onSubmit: (formData: FormData) => void;
+  formId?: string;
   submitLabel?: string;
+  showSubmit?: boolean;
 }) {
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const [kind, setKind] = useState<"sheet" | "bar">("sheet");
-
   const defaultMachine =
     machineProfiles.find((machine) => machine.isDefault)?.id ??
     machineProfiles[0]?.id ??
     "";
 
-  function handleSubmit(formData: FormData) {
-    formData.set("kind", kind);
-
-    startTransition(async () => {
-      const result = await createProjectAction(formData);
-      if (!result.ok) {
-        toast.error(result.error);
-        return;
-      }
-
-      toast.success("Расчёт создан", {
-        description: result.name,
-      });
-      router.push(`/projects/${result.projectId}`);
-    });
-  }
-
   return (
-    <form action={handleSubmit} className="grid gap-4">
-      <div className="grid gap-2">
-        <Label htmlFor="kind">Вид раскроя</Label>
-        <select
-          id="kind"
-          name="kind"
-          className={selectClassName}
-          style={{ backgroundImage: selectChevron }}
-          value={kind}
-          onChange={(e) => setKind(e.target.value as "sheet" | "bar")}
-          disabled={pending}
-        >
-          <option value="sheet">{projectKindSelectLabel("sheet")}</option>
-          <option value="bar">{projectKindSelectLabel("bar")}</option>
-        </select>
-      </div>
+    <form id={formId} action={onSubmit} className="grid content-start gap-4">
+      <input type="hidden" name="kind" value={kind} />
 
       <div className="grid gap-2">
         <Label htmlFor="name">
@@ -126,7 +87,7 @@ export function CreateProjectForm({
         />
       </div>
 
-      {kind === "sheet" && (
+      {kind === "sheet" ? (
         <>
           <div className="grid gap-2">
             <Label htmlFor="technology">Технология</Label>
@@ -147,7 +108,7 @@ export function CreateProjectForm({
             </select>
           </div>
 
-          {machineProfiles.length > 0 ? (
+          {machineProfiles.length > 0 && (
             <div className="grid gap-2">
               <Label htmlFor="machineProfileId">Станок</Label>
               <select
@@ -164,18 +125,19 @@ export function CreateProjectForm({
                   </option>
                 ))}
               </select>
-              <p className="text-muted-foreground text-xs">
-                Материал выбирается в проекте перед раскроем — его можно сменить
-                в любой момент.
-              </p>
             </div>
-          ) : (
-            <p className="text-muted-foreground text-xs">
-              Материал и станок можно указать в проекте перед раскроем. Добавьте
-              станок в «Справочники», если его ещё нет.
-            </p>
           )}
+
+          <p className="text-muted-foreground text-xs">
+            Материал выбирается в проекте перед раскроем — его можно сменить в
+            любой момент. Станок добавляется в «Справочниках».
+          </p>
         </>
+      ) : (
+        <p className="text-muted-foreground text-xs">
+          Заготовки и отрезки добавляются в расчёте — вручную или импортом из
+          Excel.
+        </p>
       )}
 
       <div className="grid gap-2">
@@ -189,9 +151,15 @@ export function CreateProjectForm({
         />
       </div>
 
-      <Button type="submit" className="w-fit" disabled={pending}>
-        {pending ? "Создание…" : submitLabel}
-      </Button>
+      {showSubmit && (
+        <Button
+          type="submit"
+          className="w-36 justify-self-start"
+          disabled={pending}
+        >
+          {pending ? "Создание…" : submitLabel}
+        </Button>
+      )}
     </form>
   );
 }

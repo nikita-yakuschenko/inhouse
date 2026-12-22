@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { AppPage } from "@/components/app-page";
 import { EstimatorCalculationsTable } from "@/components/projects/estimator-calculations-table";
-import { NewCalculationSheet } from "@/components/projects/new-calculation-sheet";
+import { NewCalculationMenu } from "@/components/projects/new-calculation-menu";
 import { SiteHeader } from "@/components/site-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCatalogDefaults, getProjects } from "@/features/projects/queries";
@@ -31,10 +31,8 @@ export default async function EstimatorHomePage() {
             { label: labels.section },
           ]}
           actions={
-            <NewCalculationSheet
+            <NewCalculationMenu
               labels={labels}
-              materials={catalog.materials}
-              sheetFormats={catalog.sheetFormats}
               machineProfiles={catalog.machineProfiles}
             />
           }
