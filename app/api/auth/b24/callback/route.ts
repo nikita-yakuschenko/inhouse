@@ -7,10 +7,11 @@ import {
   STATE_COOKIE_NAME,
 } from "@/lib/auth/b24";
 import { resolveB24User } from "@/lib/auth/b24-users";
+import { publicBaseUrl } from "@/lib/auth/public-url";
 import { buildSessionCookie, isSecureRequest } from "@/lib/auth/session";
 
 function failure(request: NextRequest, reason: string) {
-  const url = new URL("/login", request.url);
+  const url = new URL("/login", publicBaseUrl(request));
   url.searchParams.set("error", reason);
   return NextResponse.redirect(url);
 }
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest) {
     if (!resolved.ok) return failure(request, resolved.reason);
 
     const response = NextResponse.redirect(
-      new URL(resolved.user.role === "operator" ? "/operator" : "/", request.url),
+      new URL(resolved.user.role === "operator" ? "/operator" : "/", publicBaseUrl(request)),
     );
 
     const cookie = await buildSessionCookie(

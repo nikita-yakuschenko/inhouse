@@ -59,4 +59,16 @@ describe("proxy", () => {
     expect(proxy(request("/api/auth/b24/install")).headers.get("location")).toBeNull();
     expect(proxy(request("/api/auth/logout")).headers.get("location")).toBeNull();
   });
+
+  it("уводит на публичный /login через APP_ORIGIN, а не на localhost", () => {
+    process.env.APP_ORIGIN = "https://smartcut.local01";
+
+    try {
+      expect(proxy(request("/projects/PRJTEST1")).headers.get("location")).toBe(
+        "https://smartcut.local01/login",
+      );
+    } finally {
+      delete process.env.APP_ORIGIN;
+    }
+  });
 });

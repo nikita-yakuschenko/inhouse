@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+import { publicBaseUrl } from "@/lib/auth/public-url";
 import { readSessionToken, SESSION_COOKIE_NAME } from "@/lib/auth/session-token";
 
 const PUBLIC_PREFIXES = ["/login", "/api/auth"];
@@ -22,9 +23,7 @@ export function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const loginUrl = request.nextUrl.clone();
-  loginUrl.pathname = "/login";
-  loginUrl.search = "";
+  const loginUrl = new URL("/login", publicBaseUrl(request));
 
   return NextResponse.redirect(loginUrl);
 }

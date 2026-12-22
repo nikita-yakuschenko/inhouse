@@ -7,6 +7,7 @@ import {
   resolveRedirectUri,
   STATE_COOKIE_NAME,
 } from "@/lib/auth/b24";
+import { publicBaseUrl } from "@/lib/auth/public-url";
 import { isSecureRequest } from "@/lib/auth/session";
 
 export async function GET(request: NextRequest) {
@@ -16,7 +17,7 @@ export async function GET(request: NextRequest) {
     const state = randomBytes(16).toString("base64url");
     authorizeUrl = buildAuthorizeUrl(
       readB24Config(),
-      resolveRedirectUri(request.url),
+      resolveRedirectUri(request),
       state,
     );
 
@@ -32,6 +33,6 @@ export async function GET(request: NextRequest) {
     return response;
   } catch (error) {
     console.error("b24 start failed", error);
-    return NextResponse.redirect(new URL("/login?error=config", request.url));
+    return NextResponse.redirect(new URL("/login?error=config", publicBaseUrl(request)));
   }
 }
