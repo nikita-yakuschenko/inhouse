@@ -1,5 +1,7 @@
 "use server";
 
+import { requireAppRole } from "@/lib/auth/session";
+
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import prisma from "@/lib/db/prisma";
@@ -19,6 +21,8 @@ const partSchema = z.object({
 });
 
 export async function createPartAction(formData: FormData) {
+  await requireAppRole("estimator");
+
   const parsed = partSchema.safeParse({
     projectId: formData.get("projectId"),
     panelId: formData.get("panelId"),
@@ -68,6 +72,8 @@ const importPartsSchema = z.object({
 });
 
 export async function importPartsFromXlsxAction(formData: FormData) {
+  await requireAppRole("estimator");
+
   const parsed = importPartsSchema.safeParse({
     projectId: formData.get("projectId"),
   });
@@ -164,6 +170,8 @@ export async function importPartsFromXlsxAction(formData: FormData) {
 }
 
 export async function deletePartAction(formData: FormData) {
+  await requireAppRole("estimator");
+
   const partId = String(formData.get("partId") ?? "");
   const projectId = String(formData.get("projectId") ?? "");
 

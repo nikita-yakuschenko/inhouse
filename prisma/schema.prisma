@@ -95,8 +95,12 @@ model User {
   organizationId String   @map("organization_id")
   name           String
   email          String   @unique
-  passwordHash   String   @map("password_hash")
+  /** Пароли не используются: вход только через Битрикс24. Поле оставлено для совместимости. */
+  passwordHash   String?  @map("password_hash")
   role           String
+  /** ID сотрудника в портале Битрикс24 */
+  bitrixUserId   Int?     @unique @map("bitrix_user_id")
+  isActive       Boolean  @default(true) @map("is_active")
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 

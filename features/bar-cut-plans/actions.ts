@@ -1,5 +1,7 @@
 "use server";
 
+import { requireAppRole } from "@/lib/auth/session";
+
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -38,6 +40,8 @@ const saveWorkspaceSchema = z.object({
 });
 
 export async function saveBarWorkspaceAction(input: unknown) {
+  await requireAppRole("estimator");
+
   const parsed = saveWorkspaceSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -109,6 +113,8 @@ export async function saveBarWorkspaceAction(input: unknown) {
 }
 
 export async function calculateBarProjectAction(projectId: string) {
+  await requireAppRole("estimator");
+
   const parsed = projectIdSchema.safeParse({ projectId });
   if (!parsed.success) {
     return { ok: false as const, error: "Некорректный проект" };
@@ -129,6 +135,8 @@ export async function calculateBarProjectAction(projectId: string) {
 }
 
 export async function saveAndCalculateBarProjectAction(input: unknown) {
+  await requireAppRole("estimator");
+
   const saved = await saveBarWorkspaceAction(input);
   if (!saved.ok) return saved;
 

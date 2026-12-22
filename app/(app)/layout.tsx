@@ -1,6 +1,6 @@
 import { AppSidebar } from "@/components/app-sidebar";
 import { getRecentProjectsForNav } from "@/features/projects/queries";
-import { readAppRoleFromCookie, ROLE_COOKIE_NAME } from "@/lib/auth/roles";
+import { requireSessionUser } from "@/lib/auth/session";
 import { readSidebarOpenFromCookie, SIDEBAR_COOKIE_NAME } from "@/lib/sidebar-cookie";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { cookies } from "next/headers";
@@ -12,13 +12,13 @@ export default async function AppLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const user = await requireSessionUser();
   const recentProjects = await getRecentProjectsForNav(5);
 
   const cookieStore = await cookies();
   const defaultOpen = readSidebarOpenFromCookie(
     cookieStore.get(SIDEBAR_COOKIE_NAME)?.value,
   );
-  const role = readAppRoleFromCookie(cookieStore.get(ROLE_COOKIE_NAME)?.value);
 
   return (
     <SidebarProvider
@@ -31,7 +31,12 @@ export default async function AppLayout({
         } as React.CSSProperties
       }
     >
-      <AppSidebar variant="inset" role={role} recentProjects={recentProjects} />
+      <AppSidebar
+        variant="inset"
+        role={user.role}
+        user={{ name: user.name, email: user.email }}
+        recentProjects={recentProjects}
+      />
       <SidebarInset className="min-h-0 overflow-hidden">{children}</SidebarInset>
     </SidebarProvider>
   );
