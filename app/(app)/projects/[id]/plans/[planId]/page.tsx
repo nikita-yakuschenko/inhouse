@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
 
 import { AppPage } from "@/components/app-page";
+import { BarWorkspace } from "@/components/bar/bar-workspace";
 import { EstimatorWorkspace } from "@/components/projects/estimator-workspace";
 import { SiteHeader } from "@/components/site-header";
 import { getProjectById } from "@/features/projects/queries";
+import { serializeBarWorkspace } from "@/features/projects/serialize-bar";
 import {
   serializePanelsForClient,
   serializeSheetContext,
@@ -38,8 +40,40 @@ export default async function ProjectCutPlanViewPage({
   }
 
   const project = await getProjectById(id, planId);
-  if (!project || project.kind !== "sheet") {
+  if (!project) {
     notFound();
+  }
+
+  const breadcrumbs = (
+    <SiteHeader
+      breadcrumbs={[
+        { label: "Smartcut", href: "/" },
+        { label: "Расчёты", href: "/" },
+        { label: project.name, href: `/projects/${project.id}` },
+        { label: "История расчётов", href: `/projects/${project.id}/plans` },
+      ]}
+    />
+  );
+
+  if (project.kind === "bar") {
+    const barPlan = project.barCutPlans[0];
+    if (!barPlan || barPlan.id !== planId) {
+      notFound();
+    }
+
+    const barCreatedAtLabel = formatCreatedAt(barPlan.createdAt);
+
+    return (
+      <AppPage fill header={breadcrumbs}>
+        <BarWorkspace
+          initial={serializeBarWorkspace(project)}
+          readOnlyPlan={{
+            createdAtLabel: barCreatedAtLabel,
+            authorName: barPlan.createdBy?.name ?? null,
+          }}
+        />
+      </AppPage>
+    );
   }
 
   const plan = project.panels

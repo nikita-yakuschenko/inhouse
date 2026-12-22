@@ -1,6 +1,6 @@
 "use server";
 
-import { requireAppRole } from "@/lib/auth/session";
+import { requireAppRole, requireSessionUser } from "@/lib/auth/session";
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -61,7 +61,6 @@ export async function saveBarWorkspaceAction(input: unknown) {
     await prisma.$transaction(async (tx) => {
       await tx.barSegment.deleteMany({ where: { projectId } });
       await tx.barStock.deleteMany({ where: { projectId } });
-      await tx.barCutPlan.deleteMany({ where: { projectId } });
 
       if (segments.length > 0) {
         await tx.barSegment.createMany({
@@ -104,6 +103,7 @@ export async function saveBarWorkspaceAction(input: unknown) {
     });
 
     revalidatePath(`/projects/${projectId}`);
+    revalidatePath(`/projects/${projectId}/plans`);
     revalidatePath("/");
     return { ok: true as const };
   } catch (error) {
@@ -114,24 +114,57 @@ export async function saveBarWorkspaceAction(input: unknown) {
 
 export async function calculateBarProjectAction(projectId: string) {
   await requireAppRole("estimator");
+  const user = await requireSessionUser();
 
   const parsed = projectIdSchema.safeParse({ projectId });
   if (!parsed.success) {
     return { ok: false as const, error: "Некорректный проект" };
   }
 
-  const result = await calculateBarProject(parsed.data.projectId);
+  const result = await calculateBarProject(parsed.data.projectId, user.id);
   if (!result.ok) {
     return result;
   }
 
   revalidatePath(`/projects/${projectId}`);
+  revalidatePath(`/projects/${projectId}/plans`);
   revalidatePath("/");
   return {
     ok: true as const,
     result: result.result,
     cutPlanId: result.cutPlanId,
   };
+}
+
+/** Удаление погонажного расчёта — только вручную с подтверждением. */
+export async function deleteBarCutPlanAction(projectId: string, cutPlanId: string) {
+  await requireAppRole("estimator");
+
+  const project = entityIdSchema.safeParse(projectId);
+  const plan = entityIdSchema.safeParse(cutPlanId);
+  if (!project.success || !plan.success) {
+    return { ok: false as const, error: "Некорректный идентификатор расчёта" };
+  }
+
+  try {
+    const existing = await prisma.barCutPlan.findUnique({
+      where: { id: plan.data },
+      select: { projectId: true },
+    });
+    if (!existing || existing.projectId !== project.data) {
+      return { ok: false as const, error: "Расчёт не найден" };
+    }
+
+    await prisma.barCutPlan.delete({ where: { id: plan.data } });
+
+    revalidatePath(`/projects/${project.data}`);
+    revalidatePath(`/projects/${project.data}/plans`);
+    revalidatePath("/");
+    return { ok: true as const };
+  } catch (error) {
+    console.error("deleteBarCutPlanAction failed", error);
+    return { ok: false as const, error: "Не удалось удалить расчёт" };
+  }
 }
 
 export async function saveAndCalculateBarProjectAction(input: unknown) {

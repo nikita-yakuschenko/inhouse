@@ -13,14 +13,7 @@ import {
 } from "@/components/ui/table";
 import type { CutPlanHistoryPage } from "@/features/projects/queries";
 import { CUT_PLAN_STATUS_LABELS } from "@/lib/auth/workspace-labels";
-
-function formatCreatedAt(isoDate: string) {
-  return new Intl.DateTimeFormat("ru-RU", {
-    dateStyle: "short",
-    timeStyle: "short",
-    timeZone: "Europe/Moscow",
-  }).format(new Date(isoDate));
-}
+import { formatCutPlanCreatedAt } from "@/lib/cut-plan/history-format";
 
 export function CutPlanHistory({
   projectId,
@@ -50,7 +43,7 @@ export function CutPlanHistory({
           </TableHeader>
           <TableBody>
             {data.rows.map((row) => {
-              const createdAtLabel = formatCreatedAt(row.createdAt);
+              const createdAtLabel = formatCutPlanCreatedAt(row.createdAt);
 
               return (
                 <TableRow key={row.id}>

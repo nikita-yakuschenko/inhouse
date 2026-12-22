@@ -17,6 +17,27 @@ export type CutPlanHistoryRow = {
   isCurrent: boolean;
 };
 
+export type BarCutPlanHistoryRow = {
+  id: string;
+  createdAt: string;
+  authorName: string | null;
+  machineName: string | null;
+  stockLengths: number[];
+  barsCount: number;
+  cutsCount: number;
+  stockMeters: number;
+  wastePercent: number | null;
+  status: CutPlanStatus;
+  isCurrent: boolean;
+};
+
+export type BarCutPlanHistoryPage = {
+  rows: BarCutPlanHistoryRow[];
+  page: number;
+  pages: number;
+  total: number;
+};
+
 export type CutPlanHistoryPage = {
   rows: CutPlanHistoryRow[];
   page: number;
@@ -71,7 +92,7 @@ export async function getProjects() {
       },
       barSegments: { select: { id: true, quantity: true } },
       barCutPlans: {
-        orderBy: { createdAt: "desc" },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         take: 1,
         select: { id: true, totalBarsCount: true, wastePercent: true },
       },
@@ -99,8 +120,10 @@ function projectDetailInclude(cutPlanId?: string) {
     barSegments: { orderBy: { sortOrder: "asc" as const } },
     barStocks: { orderBy: { sortOrder: "asc" as const } },
     barCutPlans: {
-      orderBy: { createdAt: "desc" as const },
+      where: cutPlanId ? { id: cutPlanId } : undefined,
+      orderBy: [{ createdAt: "desc" as const }, { id: "desc" as const }],
       take: 1,
+      include: { createdBy: { select: { name: true } } },
     },
   };
 }
@@ -272,6 +295,69 @@ export async function listProjectCutPlans(
       authorName: row.createdBy?.name ?? null,
       machineName: row.machineProfile?.name ?? null,
       sheetsCount: row.totalSheetsCount,
+      wastePercent:
+        row.wastePercent === null || row.wastePercent === undefined
+          ? null
+          : Number(row.wastePercent),
+      status: row.status,
+      isCurrent: row.id === current?.id,
+    })),
+  };
+}
+
+/** История погонажных расчётов: те же правила, свои колонки. */
+export async function listProjectBarCutPlans(
+  projectId: string,
+  requestedPage?: number,
+): Promise<BarCutPlanHistoryPage> {
+  const total = await prisma.barCutPlan.count({ where: { projectId } });
+  const { page, pages, skip } = paginationWindow(
+    total,
+    requestedPage,
+    CUT_PLAN_HISTORY_PAGE_SIZE,
+  );
+
+  const [rows, current] = await Promise.all([
+    prisma.barCutPlan.findMany({
+      where: { projectId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip,
+      take: CUT_PLAN_HISTORY_PAGE_SIZE,
+      select: {
+        id: true,
+        createdAt: true,
+        status: true,
+        totalBarsCount: true,
+        totalCuts: true,
+        totalStockMm: true,
+        wastePercent: true,
+        stockLengthsJson: true,
+        createdBy: { select: { name: true } },
+        project: { select: { machineProfile: { select: { name: true } } } },
+      },
+    }),
+    prisma.barCutPlan.findFirst({
+      where: { projectId },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      select: { id: true },
+    }),
+  ]);
+
+  return {
+    page,
+    pages,
+    total,
+    rows: rows.map((row) => ({
+      id: row.id,
+      createdAt: row.createdAt.toISOString(),
+      authorName: row.createdBy?.name ?? null,
+      machineName: row.project.machineProfile?.name ?? null,
+      stockLengths: Array.isArray(row.stockLengthsJson)
+        ? row.stockLengthsJson.filter((value): value is number => typeof value === "number")
+        : [],
+      barsCount: row.totalBarsCount,
+      cutsCount: row.totalCuts,
+      stockMeters: Number(row.totalStockMm) / 1000,
       wastePercent:
         row.wastePercent === null || row.wastePercent === undefined
           ? null

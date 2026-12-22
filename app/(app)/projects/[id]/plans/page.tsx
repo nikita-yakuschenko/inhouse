@@ -2,11 +2,13 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 
 import { AppPage } from "@/components/app-page";
+import { BarCutPlanHistory } from "@/components/projects/bar-cut-plan-history";
 import { CutPlanHistory } from "@/components/projects/cut-plan-history";
 import { SiteHeader } from "@/components/site-header";
 import { Button } from "@/components/ui/button";
 import {
   getProjectHeader,
+  listProjectBarCutPlans,
   listProjectCutPlans,
 } from "@/features/projects/queries";
 import { requireAppRole } from "@/lib/auth/session";
@@ -34,11 +36,10 @@ export default async function ProjectCutPlansPage({
   if (!project) {
     notFound();
   }
-  if (project.kind === "bar") {
-    notFound();
-  }
 
-  const history = await listProjectCutPlans(id, Number(page));
+  const isBar = project.kind === "bar";
+  const barHistory = isBar ? await listProjectBarCutPlans(id, Number(page)) : null;
+  const sheetHistory = isBar ? null : await listProjectCutPlans(id, Number(page));
 
   return (
     <AppPage
@@ -67,7 +68,11 @@ export default async function ProjectCutPlansPage({
           </Button>
         </div>
 
-        <CutPlanHistory projectId={project.id} data={history} />
+        {barHistory ? (
+          <BarCutPlanHistory projectId={project.id} data={barHistory} />
+        ) : sheetHistory ? (
+          <CutPlanHistory projectId={project.id} data={sheetHistory} />
+        ) : null}
       </div>
     </AppPage>
   );
