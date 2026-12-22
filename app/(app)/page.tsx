@@ -41,7 +41,7 @@ export default async function EstimatorHomePage() {
         />
       }
     >
-      <div className="flex h-full min-h-0 w-full flex-col gap-4 py-4 md:gap-5 md:py-5">
+      <div className="flex h-full min-h-0 w-full flex-col gap-4 p-4 md:gap-5 lg:p-6">
         <Card className="flex min-h-0 w-full flex-1 flex-col gap-0 overflow-hidden py-0">
           <CardHeader className="shrink-0 border-b px-5 pt-4 pb-4! sm:px-6">
             <CardTitle>{withNoBreakSpaces(labels.tableTitle)}</CardTitle>
