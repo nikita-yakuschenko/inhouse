@@ -19,7 +19,6 @@ import {
   Dialog,
   DialogClose,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -37,24 +36,16 @@ const KIND_OPTIONS = [
   {
     kind: "sheet",
     label: "Плитный материал",
-    menuHint: "Листовой раскрой: панели и обшивки",
-    description:
-      "Листовой раскрой. Укажите реквизиты домокомплекта — материал и параметры раскроя настроите в расчёте.",
     icon: IconLayoutGrid,
   },
   {
     kind: "bar",
     label: "Погонаж",
-    menuHint: "Заготовки и отрезки",
-    description:
-      "Заготовки и отрезки. Укажите название и реквизиты — материал добавите в расчёте.",
     icon: IconRuler2,
   },
 ] as const satisfies ReadonlyArray<{
   kind: ProjectKindValue;
   label: string;
-  menuHint: string;
-  description: string;
   icon: typeof IconLayoutGrid;
 }>;
 
@@ -103,15 +94,10 @@ export function NewCalculationMenu({
               <DropdownMenuItem
                 key={option.kind}
                 onSelect={() => setOpenKind(option.kind)}
-                className="items-start gap-2.5 py-2"
+                className="gap-2.5 py-2"
               >
-                <Icon className="mt-0.5" />
-                <span className="flex flex-col gap-0.5">
-                  <span className="font-medium">{option.label}</span>
-                  <span className="text-muted-foreground text-xs">
-                    {option.menuHint}
-                  </span>
-                </span>
+                <Icon />
+                <span className="font-medium">{option.label}</span>
               </DropdownMenuItem>
             );
           })}
@@ -127,13 +113,15 @@ export function NewCalculationMenu({
             open={openKind === option.kind}
             onOpenChange={(open) => setOpenKind(open ? option.kind : null)}
           >
-            <DialogContent className="flex h-[min(38rem,calc(100vh-4rem))] w-[min(34rem,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none">
-              <DialogHeader className="shrink-0 gap-1 border-b py-4 pr-12 pl-6">
-                <DialogTitle>{option.label}</DialogTitle>
-                <DialogDescription>{option.description}</DialogDescription>
+            <DialogContent
+              aria-describedby={undefined}
+              className="flex h-[min(38rem,calc(100vh-4rem))] w-[min(34rem,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
+            >
+              <DialogHeader className="shrink-0 border-b py-4 pr-12 pl-6">
+                <DialogTitle className="text-2xl leading-tight font-semibold">{option.label}</DialogTitle>
               </DialogHeader>
 
-              <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+              <div className="min-h-0 flex-1 overflow-hidden px-6 py-4 [@media(max-height:779px)]:overflow-y-auto">
                 <CreateProjectForm
                   kind={option.kind}
                   formId={formId}

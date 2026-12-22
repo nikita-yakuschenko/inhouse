@@ -57,8 +57,9 @@ export default async function LoginPage({
       <section className="hidden flex-col border-r bg-muted/40 px-12 py-12 lg:flex xl:px-16">
         <Brand />
         <div className="my-auto max-w-md py-12">
-          <p className="text-4xl font-semibold leading-tight tracking-tight text-balance xl:text-5xl">
-            Расчёт и раскрой плитных и погонажных материалов
+          <p className="text-4xl font-semibold leading-tight tracking-tight xl:text-5xl">
+            <span className="block">Расчёт и раскрой</span>
+            <span className="block">плитных и погонажных материалов</span>
           </p>
         </div>
       </section>

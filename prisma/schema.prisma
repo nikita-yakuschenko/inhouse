@@ -26,6 +26,7 @@ enum ProjectMode {
 enum ProjectTechnology {
   pkd
   md
+  frame
 }
 
 /** Вид расчёта: плитный (листы) или погонаж (заготовки/отрезки). */

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { ProjectKindValue } from "@/lib/projects/project-kind";
+import { PROJECT_TECHNOLOGY_OPTIONS } from "@/lib/projects/technology";
 import { cn } from "@/lib/utils";
 
 export type CatalogMachineOption = {
@@ -87,7 +88,7 @@ export function CreateProjectForm({
         />
       </div>
 
-      {kind === "sheet" ? (
+      {kind === "sheet" && (
         <>
           <div className="grid gap-2">
             <Label htmlFor="technology">Технология</Label>
@@ -103,8 +104,11 @@ export function CreateProjectForm({
               <option value="" disabled>
                 Выберите технологию
               </option>
-              <option value="pkd">ПКД (панельно-каркасная)</option>
-              <option value="md">МД (модульная)</option>
+              {PROJECT_TECHNOLOGY_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -127,17 +131,7 @@ export function CreateProjectForm({
               </select>
             </div>
           )}
-
-          <p className="text-muted-foreground text-xs">
-            Материал выбирается в проекте перед раскроем — его можно сменить в
-            любой момент. Станок добавляется в «Справочниках».
-          </p>
         </>
-      ) : (
-        <p className="text-muted-foreground text-xs">
-          Заготовки и отрезки добавляются в расчёте — вручную или импортом из
-          Excel.
-        </p>
       )}
 
       <div className="grid gap-2">
