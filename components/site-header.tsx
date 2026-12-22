@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/breadcrumb";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
+import { withNoBreakSpaces } from "@/lib/ui/typography";
 
 export type SiteBreadcrumb = {
   label: string;
@@ -42,10 +43,10 @@ export function SiteHeader({
                 ) : null}
                 <BreadcrumbItem className={index < lastIndex ? "hidden md:block" : undefined}>
                   {index === lastIndex ? (
-                    <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
+                    <BreadcrumbPage>{withNoBreakSpaces(crumb.label)}</BreadcrumbPage>
                   ) : (
                     <BreadcrumbLink href={crumb.href ?? "#"}>
-                      {crumb.label}
+                      {withNoBreakSpaces(crumb.label)}
                     </BreadcrumbLink>
                   )}
                 </BreadcrumbItem>
