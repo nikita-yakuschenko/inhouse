@@ -101,7 +101,11 @@ export function UsersPanel({
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted-foreground">Всего сотрудников: {total}</p>
+      {q ? (
+        <p className="text-sm text-muted-foreground">
+          Найдено: {users.length} из {total}
+        </p>
+      ) : null}
 
       <form action="/settings/users" method="get" className="flex flex-wrap items-center gap-2">
         <input
