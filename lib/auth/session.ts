@@ -15,6 +15,7 @@ import {
   SESSION_MAX_AGE_SECONDS,
   signSessionValue,
 } from "@/lib/auth/session-token";
+import { publicBaseUrl } from "@/lib/auth/public-url";
 
 export type { SessionUser };
 
@@ -35,7 +36,7 @@ export function isSecureRequest(request: { url: string; headers: Headers }): boo
   const forwarded = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
   if (forwarded) return forwarded === "https";
 
-  return new URL(request.url).protocol === "https:";
+  return new URL(publicBaseUrl(request)).protocol === "https:";
 }
 
 /** Заводит запись сессии и отдаёт cookie для установки на ответ. */

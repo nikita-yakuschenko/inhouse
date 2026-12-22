@@ -1,3 +1,5 @@
+import { publicBaseUrl } from "@/lib/auth/public-url";
+
 /**
  * OAuth Битрикс24 (полный протокол, локальное приложение).
  * Документация: https://apidocs.bitrix24.ru/settings/oauth/index.html
@@ -48,8 +50,8 @@ export function readB24Config(): B24Config {
 export const STATE_COOKIE_NAME = "b24_oauth_state";
 
 /** redirect_uri задаётся в карточке приложения; B24_REDIRECT_URI переопределяет его при необходимости. */
-export function resolveRedirectUri(requestUrl: string): string {
-  return process.env.B24_REDIRECT_URI || new URL("/api/auth/b24/callback", requestUrl).toString();
+export function resolveRedirectUri(request: { url: string }): string {
+  return process.env.B24_REDIRECT_URI || `${publicBaseUrl(request)}/api/auth/b24/callback`;
 }
 
 export function buildAuthorizeUrl(
