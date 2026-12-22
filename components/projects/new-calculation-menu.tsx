@@ -118,7 +118,7 @@ export function NewCalculationMenu({
               className="flex h-[min(38rem,calc(100vh-4rem))] w-[min(34rem,calc(100vw-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none"
             >
               <DialogHeader className="shrink-0 border-b py-4 pr-12 pl-6">
-                <DialogTitle>{option.label}</DialogTitle>
+                <DialogTitle className="text-2xl leading-tight font-semibold">{option.label}</DialogTitle>
               </DialogHeader>
 
               <div className="min-h-0 flex-1 overflow-hidden px-6 py-4 [@media(max-height:779px)]:overflow-y-auto">
