@@ -1,5 +1,7 @@
 "use client";
 
+import { useRef } from "react";
+
 import {
   IconLogout,
   IconUserCog,
@@ -38,6 +40,7 @@ export function NavUser({
   role: AppRole;
 }) {
   const { isMobile } = useSidebar();
+  const logoutForm = useRef<HTMLFormElement>(null);
   const initials = user.name
     .split(" ")
     .map((part) => part[0])
@@ -92,16 +95,23 @@ export function NavUser({
               Роль: {ROLE_LABELS[role]}
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem asChild>
-              <form action="/api/auth/logout" method="post">
-                <button type="submit" className="flex w-full items-center gap-2">
-                  <IconLogout />
-                  Выйти
-                </button>
-              </form>
+            <DropdownMenuItem
+              onSelect={(event) => {
+                event.preventDefault();
+                logoutForm.current?.requestSubmit();
+              }}
+            >
+              <IconLogout />
+              Выйти
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <form
+          ref={logoutForm}
+          action="/api/auth/logout"
+          method="post"
+          className="hidden"
+        />
       </SidebarMenuItem>
     </SidebarMenu>
   );
