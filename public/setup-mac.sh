@@ -29,6 +29,12 @@ if [ ! -s "$CERT_PATH" ]; then
   exit 1
 fi
 
+echo "Проверяю, что скачался именно сертификат…"
+if ! grep -q "BEGIN CERTIFICATE" "$CERT_PATH"; then
+  echo "Стенд вернул не сертификат — проверьте, что открывается https://smartcut.local01"
+  exit 1
+fi
+
 echo "Добавляю сертификат в доверенные (нужен пароль администратора)…"
 sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain "$CERT_PATH"
 
